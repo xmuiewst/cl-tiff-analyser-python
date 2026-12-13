@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import theme
 from ui.main_window import MainWindow
 
-APP_VERSION = '2.1'
+APP_VERSION = '2.2'
 
 CHECKS: list = []
 

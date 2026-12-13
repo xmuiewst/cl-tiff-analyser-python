@@ -231,7 +231,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 ### 10.1 导出图片预设
 
-**File → Export selected area → Image settings...** 打开预设对话框，设定一次、长期生效：
+**Image Preset → Edit preset...** 打开预设对话框，设定一次、长期生效：
 
 | 项 | 可选 |
 | --- | --- |
@@ -308,6 +308,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | --- | --- |
 | **File** | Import TIFF... (Ctrl+O) · Export selected area ▸ · Quit (Ctrl+Q) |
 | **View** | Theme ▸ Dark / Light / Follow system · Colour bar on maps |
+| **Image Preset** | Edit preset... · Reset to defaults |
 | **Help** | Documentation · Keyboard shortcuts · Report an issue · Check for updates · About |
 
 **导出作用于「当前选中的面板」**。单击主图、ROI 图、主光谱或 ROI 光谱中的任意一个，它的边框会高亮，状态栏显示 `Selected: ...`，之后 File → Export selected area 就是导出这一块：
@@ -482,7 +483,7 @@ Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 
 
 ### 10.1 Export image preset
 
-**File → Export selected area → Image settings...** opens a preset that applies to every PNG you export:
+**Image Preset → Edit preset...** opens a preset that applies to every PNG you export:
 
 | Setting | Choices |
 | --- | --- |
@@ -631,6 +632,7 @@ Three menus:
 | --- | --- |
 | **File** | Import TIFF... (Ctrl+O) · Export selected area ▸ · Quit (Ctrl+Q) |
 | **View** | Theme ▸ Dark / Light / Follow system · Colour bar on maps |
+| **Image Preset** | Edit preset... · Reset to defaults |
 | **Help** | Documentation · Keyboard shortcuts · Report an issue · Check for updates · About |
 
 **Export acts on the selected panel.** Click the main map, the ROI map, the main spectrum or the ROI spectrum; its border highlights, the status bar reads `Selected: ...`, and File → Export selected area writes that one:

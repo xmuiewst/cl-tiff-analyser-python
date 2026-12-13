@@ -297,10 +297,6 @@ class MainWindow(QMainWindow):
         self.export_ome_action = QAction('OME-TIFF...', self)
         self.export_ome_action.triggered.connect(lambda: self._export_selected('ome'))
         export_menu.addAction(self.export_ome_action)
-        export_menu.addSeparator()
-        settings_action = QAction('Image settings...', self)
-        settings_action.triggered.connect(self._edit_export_preset)
-        export_menu.addAction(settings_action)
         file_menu.addSeparator()
         quit_action = QAction('Quit', self)
         quit_action.setShortcut('Ctrl+Q')
@@ -324,6 +320,14 @@ class MainWindow(QMainWindow):
         self.colourbar_action.setChecked(True)
         self.colourbar_action.toggled.connect(self._toggle_colourbar)
         view.addAction(self.colourbar_action)
+
+        preset_menu = bar.addMenu('&Image Preset')
+        edit_action = QAction('Edit preset...', self)
+        edit_action.triggered.connect(self._edit_export_preset)
+        preset_menu.addAction(edit_action)
+        reset_action = QAction('Reset to defaults', self)
+        reset_action.triggered.connect(self._reset_export_preset)
+        preset_menu.addAction(reset_action)
 
         help_menu = bar.addMenu('&Help')
         docs = QAction('Documentation', self)
@@ -1143,6 +1147,11 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             export_preset.save(dialog.preset())
             self._status('Export image settings saved')
+
+    def _reset_export_preset(self) -> None:
+        from core import export_preset
+        export_preset.save(dict(export_preset.DEFAULTS))
+        self._status('Image preset reset to defaults')
 
     def _export_selected(self, fmt: str) -> None:
         if self.data is None:
