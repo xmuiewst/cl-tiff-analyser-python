@@ -144,14 +144,30 @@ def _run_selftest() -> int:
     QMessageBox.information(None, 'Self test', text)
     return 0 if all(ok for _, ok, _ in results) else 1
 
+_last_scheme = {'value': None}
+
+
 def _on_scheme_change(window) -> None:
     if theme.saved_theme() != theme.THEME_FOLLOW:
         return
+    scheme = theme.system_scheme()
+    if scheme == _last_scheme['value']:
+        return
+    _last_scheme['value'] = scheme
     theme.apply_plot_style(theme.THEME_FOLLOW)
     app = QApplication.instance()
     if app is not None:
         app.setStyleSheet(theme.build_stylesheet(theme.THEME_FOLLOW))
     window._repaint_theme()
+
+
+def _watch_scheme(window) -> None:
+    """Qt signals can stay silent under some styles, so poll as well."""
+    timer = QTimer(window)
+    timer.setInterval(3000)
+    timer.timeout.connect(lambda: _on_scheme_change(window))
+    timer.start()
+    window._scheme_timer = timer
 
 
 def _check_updates(window) -> None:
@@ -196,8 +212,10 @@ def main() -> int:
     if icon:
         window.setWindowIcon(QIcon(icon))
     window.show()
+    _last_scheme['value'] = theme.system_scheme()
     app.styleHints().colorSchemeChanged.connect(
         lambda _scheme: _on_scheme_change(window))
+    _watch_scheme(window)
     QTimer.singleShot(2500, lambda: _check_updates(window))
     return app.exec()
 

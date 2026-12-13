@@ -173,19 +173,36 @@ def save_settings(data: dict) -> None:
         pass
 
 
-def resolve(name: str) -> str:
-    if name in PALETTES:
-        return name
+def system_scheme() -> str:
+    """Qt reports it on Windows; the registry covers styles that do not."""
     try:
         from PyQt6.QtCore import Qt
         from PyQt6.QtWidgets import QApplication
         app = QApplication.instance()
-        if app is None:
-            return 'dark'
-        scheme = app.styleHints().colorScheme()
-        return 'light' if scheme == Qt.ColorScheme.Light else 'dark'
+        if app is not None:
+            scheme = app.styleHints().colorScheme()
+            if scheme == Qt.ColorScheme.Light:
+                return 'light'
+            if scheme == Qt.ColorScheme.Dark:
+                return 'dark'
+    except Exception:
+        pass
+    try:
+        import winreg
+        key = winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize')
+        value, _ = winreg.QueryValueEx(key, 'AppsUseLightTheme')
+        winreg.CloseKey(key)
+        return 'light' if value else 'dark'
     except Exception:
         return 'dark'
+
+
+def resolve(name: str) -> str:
+    if name in PALETTES:
+        return name
+    return system_scheme()
 
 
 def palette(name: str | None = None) -> dict:
