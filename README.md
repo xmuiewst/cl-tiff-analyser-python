@@ -221,6 +221,12 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 线扫第一点 | 青色圆圈标出；主图与 ROI 图同步显示（ROI 图上取点自动换算成全图坐标）|
 | 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；Save figure 一次导出这三张图 |
 | ROI 平均 | 弹出结果窗口：均值曲线 + min-max 带 + 多峰拟合标注 |
+| 测量第一点 | 青色圆点标出，状态栏提示点第二点 |
+| 测量第二点 | 主图画青色线段，中点标注距离（nm）；右侧 Measurement 分组显示总距、dRow、dCol 和倾角 |
+
+**快捷栏**（菜单栏下方）：`Select pixel` / `Select ROI` / `Line scan` / `Measure`。测量也可从右侧 Measurement 分组的 Measure 按钮启动。
+
+测量按像素尺寸换算：`距离 = √(dRow² + dCol²) × 像素尺寸`。6 kV 数据（0.02 µm/px）下 30 像素 = 600 nm。
 
 主图的坐标是全图坐标，ROI 图的坐标是 ROI 局部坐标，两者自动换算。两个图的选择互不影响：在主图点像素只改主图光谱，在 ROI 图点像素只改 ROI 光谱。
 **ROI 光谱的两种模式**：框好 ROI 后默认显示平均值（标题 `ROI Average Spectrum`）；在 ROI 图上点任意像素，切换为该像素的光谱（标题 `ROI pixel [r, c]`），再框选一次即恢复平均。
@@ -444,6 +450,12 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 | First line-scan point | Cyan circle, shown on both maps (ROI picks are converted to full coordinates) |
 | Second line-scan point | Both maps draw the path, then a result window opens: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
 | ROI average | Result window: mean curve, min-max band, multi-peak fit annotations |
+| First measure point | Cyan dot, status bar asks for the second |
+| Second measure point | Cyan line on the map with the distance (nm) at its midpoint; the Measurement group shows distance, dRow, dCol and the angle |
+
+**Toolbar** (under the menu bar): `Select pixel` / `Select ROI` / `Line scan` / `Measure`. Measuring also starts from the Measure button in the Measurement group.
+
+Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 6 kV data (0.02 µm/px) 30 pixels read 600 nm.
 ### The seven mapping buttons
 
 Both maps carry an identical set, and all four states (two mappings, two colormaps) are independent.

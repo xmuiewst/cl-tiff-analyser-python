@@ -11,6 +11,7 @@ class MapPanel(QWidget):
     activated = pyqtSignal()
     pixelClicked = pyqtSignal(int, int)
     roiCornerPicked = pyqtSignal(int, int)
+    measurePicked = pyqtSignal(int, int)
 
     def __init__(self, title: str, parent=None):
         super().__init__(parent)
@@ -28,6 +29,7 @@ class MapPanel(QWidget):
         self.view = ImageView()
         self.view.pixelClicked.connect(self.pixelClicked)
         self.view.roiCornerPicked.connect(self.roiCornerPicked)
+        self.view.measurePicked.connect(self.measurePicked)
         self.view.activated.connect(self.activated)
         root.addWidget(self.view, 1)
         button_grid = QGridLayout()

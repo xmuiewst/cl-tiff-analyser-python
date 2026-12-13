@@ -51,6 +51,7 @@ def _short(value: float) -> str:
 class ImageView(QWidget):
     pixelClicked = pyqtSignal(int, int)
     roiCornerPicked = pyqtSignal(int, int)
+    measurePicked = pyqtSignal(int, int)
     activated = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,6 +68,8 @@ class ImageView(QWidget):
         self._colormap = 'gray'
         self._show_bar = True
         self._scan_line = None
+        self._measure = None
+        self._measure_label = ''
         self._label = QLabel()
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setMinimumSize(220, 180)
@@ -86,6 +89,8 @@ class ImageView(QWidget):
         self._roi = None
         self._pending_corner = None
         self._scan_line = None
+        self._measure = None
+        self._measure_label = ''
         self._label.clear()
         if placeholder:
             self._label.setText(placeholder)
@@ -113,6 +118,17 @@ class ImageView(QWidget):
         self._redraw()
     def set_marker(self, row: int | None, col: int | None) -> None:
         self._marker = None if row is None else (row, col)
+
+    def set_measure(self, start=None, end=None, label: str = '') -> None:
+        if start is None:
+            self._measure = None
+            self._measure_label = ''
+        elif end is None:
+            self._measure = (start, start)
+            self._measure_label = ''
+        else:
+            self._measure = (start, end)
+            self._measure_label = label
         self._redraw()
     def image_shape(self) -> tuple[int, int]:
         return self._shape
@@ -198,6 +214,22 @@ class ImageView(QWidget):
             for point in {start, end}:
                 centre = to_screen(point[0], point[1])
                 painter.drawEllipse(int(centre.x() - 5), int(centre.y() - 5), 10, 10)
+        if self._measure is not None:
+            start, end = self._measure
+            p0 = to_screen(start[0], start[1])
+            p1 = to_screen(end[0], end[1])
+            pen = QPen(QColor('#06d6a0'))
+            pen.setWidth(2)
+            painter.setPen(pen)
+            if start != end:
+                painter.drawLine(int(p0.x()), int(p0.y()), int(p1.x()), int(p1.y()))
+            for point in {start, end}:
+                centre = to_screen(point[0], point[1])
+                painter.drawEllipse(int(centre.x() - 4), int(centre.y() - 4), 8, 8)
+            if self._measure_label and start != end:
+                mid = QPointF((p0.x() + p1.x()) / 2, (p0.y() + p1.y()) / 2)
+                painter.setPen(QPen(QColor('#06d6a0')))
+                painter.drawText(QPointF(mid.x() + 6, mid.y() - 6), self._measure_label)
         if self._marker is not None:
             row, col = self._marker
             centre = to_screen(row, col)
@@ -257,6 +289,8 @@ class ImageView(QWidget):
             self.roiCornerPicked.emit(row, col)
         elif self._pick_mode == 'linescan':
             self.roiCornerPicked.emit(row, col)
+        elif self._pick_mode == 'measure':
+            self.measurePicked.emit(row, col)
         else:
             self.pixelClicked.emit(row, col)
     def resizeEvent(self, event) -> None:

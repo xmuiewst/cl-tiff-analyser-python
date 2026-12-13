@@ -1,12 +1,12 @@
 from __future__ import annotations
 from pathlib import Path
 import numpy as np
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout,
                              QGroupBox, QHBoxLayout, QLabel, QMainWindow,
                              QMessageBox, QProgressDialog, QPushButton, QSlider,
-                             QSplitter, QVBoxLayout, QWidget)
+                             QSplitter, QToolBar, QVBoxLayout, QWidget)
 from core.colormaps import COLORMAP_OPTIONS, visible_rgb
 from core.fitting import fit_multi_peak
 from core.geometry import clamp_bounds, crop_cube, line_scan_profile
@@ -58,6 +58,8 @@ class MainWindow(QMainWindow):
         self.line_scan_points: list[tuple[int, int]] = []
         self.roi_selected_pixel: tuple[int, int] | None = None
         self.selected_area = 'total_map'
+        self.measure_points: list[tuple[int, int]] = []
+        self.measure_result = ''
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
         self._band_timer = QTimer(self)
@@ -66,6 +68,7 @@ class MainWindow(QMainWindow):
         self._band_timer.timeout.connect(self._refresh_band_maps)
         self._build_ui()
         self._build_menu()
+        self._build_toolbar()
         self._connect_signals()
         self._show_empty_state()
 
@@ -104,6 +107,80 @@ class MainWindow(QMainWindow):
     def _area_label(self, name: str) -> str:
         return {'total_map': 'Total map', 'total_spectrum': 'Total spectrum',
                 'roi_map': 'ROI map', 'roi_spectrum': 'ROI spectrum'}.get(name, name)
+
+    def _start_measure(self) -> None:
+        if self.data is None:
+            QMessageBox.information(self, 'No data', 'Import a TIFF file first.')
+            return
+        if not self._ensure_mapping_view():
+            return
+        self.measure_points = []
+        self.measure_result = ''
+        self.measure_label.setText('Click two points on the main map')
+        self.total_map.view.set_pick_mode('measure')
+        self.total_map.view.set_measure(None)
+        self._status('Measure: click the first point')
+
+    def _measure_click(self, row: int, col: int) -> None:
+        if self.data is None:
+            return
+        self.measure_points.append((row, col))
+        if len(self.measure_points) > 2:
+            self.measure_points = self.measure_points[-2:]
+        if len(self.measure_points) == 1:
+            self.total_map.view.set_measure(self.measure_points[0])
+            self.measure_label.setText('Click the second point')
+            self._status(f'Measure: from row {row}, col {col}')
+            return
+        (r0, c0), (r1, c1) = self.measure_points
+        pixel = self.data.pixel_size_um
+        dr = (r1 - r0) * pixel * 1000.0
+        dc = (c1 - c0) * pixel * 1000.0
+        distance = float(np.hypot(dr, dc))
+        angle = float(np.degrees(np.arctan2(dr, dc)))
+        text = f'{distance:.1f} nm'
+        self.total_map.view.set_measure((r0, c0), (r1, c1), text)
+        self.measure_result = text
+        self.measure_label.setText(
+            f'{text}  |  dRow {(r1 - r0) * pixel * 1000:.1f} nm, '
+            f'dCol {(c1 - c0) * pixel * 1000:.1f} nm, {angle:.0f} deg')
+        self._status(f'Measured {text} between ({r0},{c0}) and ({r1},{c1})')
+
+    def _build_toolbar(self) -> None:
+        bar = QToolBar('Tools', self)
+        bar.setMovable(False)
+        bar.setIconSize(QSize(18, 18))
+        actions = (
+            ('Select pixel', self._start_pick, 'Click a pixel to read its spectrum'),
+            ('Select ROI', self._start_roi, 'Click two opposite corners'),
+            ('Line scan', self._run_analysis_linescan, 'Click two points along a line'),
+            ('Measure', self._start_measure, 'Click two points to read the distance'),
+        )
+        for label, slot, tip in actions:
+            action = QAction(label, self)
+            action.setToolTip(tip)
+            action.triggered.connect(slot)
+            bar.addAction(action)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+        self.toolbar = bar
+
+    def _start_pick(self) -> None:
+        if self.data is None:
+            return
+        self.picking_mode = 'pixel'
+        self.total_map.view.set_pick_mode('pixel')
+        self.roi_map.view.set_pick_mode('pixel')
+        self._status('Click a pixel on either map')
+
+    def _run_analysis_linescan(self) -> None:
+        if self.data is None:
+            return
+        self._ensure_mapping_view()
+        self.picking_mode = 'linescan'
+        self.line_scan_points = []
+        self.total_map.view.set_pick_mode('linescan')
+        self.roi_map.view.set_pick_mode('linescan')
+        self._status('Line scan: click the first point')
 
     def _set_selected_area(self, name: str) -> None:
         self.selected_area = name
@@ -291,6 +368,17 @@ class MainWindow(QMainWindow):
         self.colormap_combo.activated.connect(self._on_colormap_chosen)
         colormap_layout.addWidget(self.colormap_combo)
         column.addWidget(colormap_box)
+        measure_box = QGroupBox('Measurement')
+        measure_layout = QVBoxLayout(measure_box)
+        measure_layout.setSpacing(6)
+        self.measure_label = QLabel('Press Measure, then click two points')
+        self.measure_label.setObjectName('statusHint')
+        self.measure_label.setWordWrap(True)
+        measure_layout.addWidget(self.measure_label)
+        measure_button = QPushButton('Measure')
+        measure_button.clicked.connect(self._start_measure)
+        measure_layout.addWidget(measure_button)
+        column.addWidget(measure_box)
         analysis_box = QGroupBox('Analysis')
         analysis_layout = QVBoxLayout(analysis_box)
         analysis_layout.setSpacing(6)
@@ -323,6 +411,8 @@ class MainWindow(QMainWindow):
         self.roi_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'roi'))
         self.total_map.activated.connect(lambda: self._set_selected_area('total_map'))
         self.roi_map.activated.connect(lambda: self._set_selected_area('roi_map'))
+        self.total_map.measurePicked.connect(self._measure_click)
+        self.roi_map.measurePicked.connect(self._measure_click)
         self.total_spectrum.activated.connect(
             lambda: self._set_selected_area('total_spectrum'))
         self.roi_spectrum.activated.connect(
