@@ -231,6 +231,17 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 按像素尺寸换算：`距离 = √(dRow² + dCol²) × 像素尺寸`。6 kV 数据（0.02 µm/px）下 30 像素 = 600 nm。
 
+**像素尺寸来自 TIF 本身**：读第 0 页 OME-XML 里的 `PhysicalSizeX`，不猜、不套默认值。
+
+如果文件里**没有**这个字段（`Angle-resolved` 数据常见，某些手工导出的文件也会缺），标尺和线扫不会编造一个 nm 数值，而是改用**像素**计量并明确标注：
+
+| 情形 | 标尺显示 | 线扫横轴 |
+| --- | --- | --- |
+| 有 `PhysicalSizeX` | `709.4 nm` | Distance (nm) |
+| 无 `PhysicalSizeX` | `35.5 px` + `(uncalibrated)` | Distance (px) |
+
+宁可显示像素，也不给一个看起来合理却错误的物理长度。
+
 ### 10.1 导出图片预设
 
 **Image Preset → Edit preset...** 打开预设对话框，设定一次、长期生效：
@@ -247,6 +258,34 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 对话框下半部分是**实时预览**：改任何一项，预览图立刻重绘，所见即导出。设置保存到 `%APPDATA%\ODEMIS-Analyser\settings.json`，之后每次导出 PNG 都按这套参数渲染。
 
 白色背景 + 加粗 + 无网格的组合可以直接贴进论文。
+
+**预设可以导出成文件再导入**，方便在多套规格之间切换，或发给同组的人：
+
+| 按钮 | 作用 |
+| --- | --- |
+| `Export...` | 把当前设置存成 `.json`（带 `kind` 标识和版本号）|
+| `Import...` | 读取之前存的 `.json`，套用到表单并立即刷新预览 |
+| `Reset` | 恢复默认值 |
+
+典型用法：存一份 `paper-white.json`（白底、粗体、600 dpi、无网格）和一份 `slide-dark.json`（深底、14 pt、网格开），演示前导入即可。
+
+文件内容形如：
+
+```json
+{
+  "kind": "odemis-tiff-analyser/image-preset",
+  "version": 1,
+  "background": "white",
+  "font_family": "",
+  "font_size": 12,
+  "bold": true,
+  "dpi": 600,
+  "grid": false,
+  "transparent": false
+}
+```
+
+导入时会校验：不是合法 JSON、`kind` 对不上、字号或 dpi 越界，都会被拒绝或夹到合法范围，不会把界面搞坏。
 
 主图的坐标是全图坐标，ROI 图的坐标是 ROI 局部坐标，两者自动换算。两个图的选择互不影响：在主图点像素只改主图光谱，在 ROI 图点像素只改 ROI 光谱。
 **ROI 光谱的两种模式**：框好 ROI 后默认显示平均值（标题 `ROI Average Spectrum`）；在 ROI 图上点任意像素，切换为该像素的光谱（标题 `ROI pixel [r, c]`），再框选一次即恢复平均。
@@ -483,6 +522,17 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 
 Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 6 kV data (0.02 µm/px) 30 pixels read 600 nm.
 
+**The pixel size comes from the file**: `PhysicalSizeX` in the OME-XML of page 0. Nothing is guessed and no default is substituted.
+
+When that field is **absent** (common on `Angle-resolved` data, and on some hand-exported files) the ruler and the line scan do not invent a nanometre value. They switch to **pixels** and say so:
+
+| Case | Ruler reads | Line-scan axis |
+| --- | --- | --- |
+| `PhysicalSizeX` present | `709.4 nm` | Distance (nm) |
+| `PhysicalSizeX` absent | `35.5 px` + `(uncalibrated)` | Distance (px) |
+
+Pixels are honest; a plausible-looking wrong length is not.
+
 ### 10.1 Export image preset
 
 **Image Preset → Edit preset...** opens a preset that applies to every PNG you export:
@@ -499,6 +549,18 @@ Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 
 The lower half of the dialog is a **live preview**: change anything and the sample redraws immediately. Settings persist in `%APPDATA%\ODEMIS-Analyser\settings.json` and every later PNG export uses them.
 
 White background with bold text and no grid is ready to drop into a paper.
+
+**Presets export to a file and import back**, so you can keep several and switch between them, or hand one to a colleague:
+
+| Button | Effect |
+| --- | --- |
+| `Export...` | writes the current settings to a `.json` carrying a `kind` tag and version |
+| `Import...` | loads such a file, fills the form and refreshes the preview |
+| `Reset` | restores the defaults |
+
+A typical pair: `paper-white.json` (white, bold, 600 dpi, no grid) and `slide-dark.json` (dark, 14 pt, grid on).
+
+Import validates the file: invalid JSON, a mismatched `kind`, or an out-of-range size or dpi is rejected or clamped rather than leaving the dialog in a broken state.
 ### The seven mapping buttons
 
 Both maps carry an identical set, and all four states (two mappings, two colormaps) are independent.

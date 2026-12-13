@@ -61,9 +61,11 @@ def line_scan_profile(data, start, end, samples: int = 200) -> dict:
     weight = profiles.sum(axis=1)
     with np.errstate(divide='ignore', invalid='ignore'):
         centroid = np.where(weight > 0, (profiles * x).sum(axis=1) / weight, 0.0)
-    pixel_size = data.pixel_size_um if data.pixel_size_um > 0 else 0.02
+    calibrated = data.pixel_size_um > 0
+    pixel_size = data.pixel_size_um if calibrated else 1.0
     step = float(np.hypot(row_1 - row_0, col_1 - col_0)) / (count - 1) if count > 1 else 0.0
-    distance_nm = np.arange(count) * step * pixel_size * 1000.0
+    scale = pixel_size * 1000.0 if calibrated else 1.0
+    distance_nm = np.arange(count) * step * scale
     unit = 'nm' if data.axis_is_wavelength else 'channel'
     return {
         'distance': distance_nm,
@@ -76,4 +78,6 @@ def line_scan_profile(data, start, end, samples: int = 200) -> dict:
         'length': float(distance_nm[-1]) if count else 0.0,
         'unit': unit,
         'angle_units': not data.axis_is_wavelength,
+        'calibrated': calibrated,
+        'length_unit': 'nm' if calibrated else 'px',
     }

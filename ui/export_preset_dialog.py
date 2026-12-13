@@ -70,6 +70,12 @@ class ExportPresetDialog(QDialog):
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        load_button = buttons.addButton('Import...', QDialogButtonBox.ButtonRole.ActionRole)
+        load_button.setToolTip('Load a preset saved on disk')
+        load_button.clicked.connect(self._import_preset)
+        save_button = buttons.addButton('Export...', QDialogButtonBox.ButtonRole.ActionRole)
+        save_button.setToolTip('Save this preset so it can be reused elsewhere')
+        save_button.clicked.connect(self._export_preset)
         reset = buttons.addButton('Reset', QDialogButtonBox.ButtonRole.ResetRole)
         reset.clicked.connect(self._reset)
         buttons.accepted.connect(self.accept)
@@ -102,6 +108,37 @@ class ExportPresetDialog(QDialog):
         self._load(export_preset.DEFAULTS)
         self._refresh_preview()
 
+    def _import_preset(self) -> None:
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        path, _ = QFileDialog.getOpenFileName(
+            self, 'Import image preset', '', 'Preset files (*.json);;All files (*)')
+        if not path:
+            return
+        try:
+            preset = export_preset.from_file(path)
+        except Exception as error:
+            QMessageBox.critical(self, 'Import failed',
+                                 f'{path}\n\n{error}')
+            return
+        self._load(preset)
+        self._refresh_preview()
+
+    def _export_preset(self) -> None:
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        path, _ = QFileDialog.getSaveFileName(
+            self, 'Export image preset', 'image-preset.json',
+            'Preset files (*.json)')
+        if not path:
+            return
+        if not path.lower().endswith('.json'):
+            path += '.json'
+        try:
+            export_preset.to_file(self.preset(), path)
+        except Exception as error:
+            QMessageBox.critical(self, 'Export failed', str(error))
+            return
+        QMessageBox.information(self, 'Preset saved', path)
+
     def preset(self) -> dict:
         return {
             'background': self.background_combo.currentData(),
@@ -133,6 +170,7 @@ class ExportPresetDialog(QDialog):
                       bar.ax.yaxis.label):
             label.set_fontsize(size)
             label.set_fontweight(weight)
+            label.set_color(foreground)
             if family:
                 label.set_fontfamily(family)
         axes.set_title('Peak Wavelength (sample)', color=foreground)
@@ -154,4 +192,4 @@ class ExportPresetDialog(QDialog):
         else:
             axes.grid(False)
         axes.set_axisbelow(True)
-        self.preview.redraw()
+        self.preview.redraw(keep_background=True)

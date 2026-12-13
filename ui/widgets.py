@@ -365,8 +365,9 @@ class PlotCanvas(FigureCanvasQTAgg):
     def axes(self):
         self._figure.clear()
         return self._figure.add_subplot(111)
-    def redraw(self) -> None:
-        self._figure.set_facecolor(plot_background())
+    def redraw(self, keep_background: bool = False) -> None:
+        if not keep_background:
+            self._figure.set_facecolor(plot_background())
         self._figure.tight_layout()
         self.draw_idle()
 

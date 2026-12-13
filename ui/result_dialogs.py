@@ -113,16 +113,22 @@ class LineScanDialog(QDialog):
         self.resize(980, 820)
         self._profile = profile
         layout = QVBoxLayout(self)
-        header = QLabel(f"Length {profile['length']:.1f} nm   |   "
+        if profile.get('calibrated', True):
+            length_text = f"Length {profile['length']:.1f} nm"
+        else:
+            length_text = (f"Length {profile['length']:.1f} px "
+                           f"(no spatial calibration in file)")
+        header = QLabel(f"{length_text}   |   "
                         f"{profile['profiles'].shape[0]} samples")
         header.setObjectName('sectionTitle')
         layout.addWidget(header)
         distance = profile['distance']
         axis = profile['axis']
+        distance_label = (f"Distance ({profile.get('length_unit', 'nm')})")
         trace_canvas = PlotCanvas(self, height=260)
         axes = trace_canvas.axes
         axes.plot(distance, profile['total'], color=plot_accent(), linewidth=1.6)
-        axes.set_xlabel('Distance (nm)')
+        axes.set_xlabel(distance_label)
         axes.set_ylabel('Integrated intensity')
         axes.set_title('Intensity along the line', color=plot_accent())
         trace_canvas.redraw()
@@ -133,7 +139,7 @@ class LineScanDialog(QDialog):
                    label='peak')
         axes2.plot(distance, profile['centroid'], ':', color='#06d6a0', linewidth=1.4,
                    label='centroid')
-        axes2.set_xlabel('Distance (nm)')
+        axes2.set_xlabel(distance_label)
         axes2.set_ylabel(profile['axis_label'])
         axes2.set_title('Peak and centroid drift', color=plot_accent())
         axes2.legend(loc='best', fontsize=8)
@@ -143,7 +149,7 @@ class LineScanDialog(QDialog):
         axes3 = water_canvas.axes
         mesh = axes3.pcolormesh(distance, axis, profile['profiles'].T,
                                 shading='auto', cmap='turbo')
-        axes3.set_xlabel('Distance (nm)')
+        axes3.set_xlabel(distance_label)
         axes3.set_ylabel(profile['axis_label'])
         axes3.set_title('Spectral waterfall', color=plot_accent())
         water_canvas.figure.colorbar(mesh, ax=axes3, label='Intensity')

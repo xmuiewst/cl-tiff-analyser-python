@@ -115,7 +115,11 @@ class MainWindow(QMainWindow):
             return
         if not self._ensure_mapping_view():
             return
-        self.measure_label.setText('Drag on the map to add a ruler')
+        if self.data.pixel_size_um > 0:
+            self.measure_label.setText('Drag on the map to add a ruler')
+        else:
+            self.measure_label.setText(
+                'No spatial calibration in this file - rulers will read in pixels')
         self.total_map.view.set_pick_mode('measure')
         self.roi_map.view.set_pick_mode('measure')
         self._status('Measure: drag across the feature')
@@ -124,20 +128,29 @@ class MainWindow(QMainWindow):
         if self.data is None:
             return
         pixel = self.data.pixel_size_um
-        dr = (r1 - r0) * pixel * 1000.0
-        dc = (c1 - c0) * pixel * 1000.0
-        distance = float(np.hypot(dr, dc))
-        angle = float(np.degrees(np.arctan2(dr, dc)))
+        calibrated = pixel > 0
+        d_row = float(r1 - r0)
+        d_col = float(c1 - c0)
+        steps = float(np.hypot(d_row, d_col))
+        if calibrated:
+            dr = d_row * pixel * 1000.0
+            dc = d_col * pixel * 1000.0
+            distance = float(np.hypot(dr, dc))
+            angle = float(np.degrees(np.arctan2(dr, dc)))
+            label = f'{distance:.1f} nm'
+            detail = f'dRow {dr:.1f}, dCol {dc:.1f} nm, {angle:.0f} deg'
+        else:
+            label = f'{steps:.1f} px'
+            detail = 'no spatial calibration in this file'
         palette = ('#06d6a0', '#ffd166', '#ef476f', '#118ab2', '#c77dff')
         colour = palette[len(self.measures) % len(palette)]
         self.measures.append({
             'start': (r0, c0), 'end': (r1, c1),
-            'label': f'{distance:.1f} nm', 'color': colour,
+            'label': label, 'detail': detail, 'color': colour,
+            'calibrated': calibrated,
         })
         self._refresh_measures()
-        self._status(
-            f'Ruler {len(self.measures)}: {distance:.1f} nm  '
-            f'(dRow {dr:.1f}, dCol {dc:.1f} nm, {angle:.0f} deg)')
+        self._status(f'Ruler {len(self.measures)}: {label}  ({detail})')
 
     def _refresh_measures(self) -> None:
         self.total_map.view.set_measures(self.measures)
@@ -165,6 +178,9 @@ class MainWindow(QMainWindow):
             row_layout.addWidget(dot)
             text = QLabel(item['label'])
             row_layout.addWidget(text, 1)
+            text.setToolTip(item.get('detail', ''))
+            if not item.get('calibrated', True):
+                text.setText(f"{item['label']} (uncalibrated)")
             remove = QPushButton('x')
             remove.setFixedSize(22, 22)
             remove.setToolTip('Delete this ruler')

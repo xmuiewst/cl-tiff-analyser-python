@@ -62,6 +62,36 @@ def available_fonts() -> list:
     return [f for f in families if not f.startswith('@')]
 
 
+def to_file(preset: dict, path) -> None:
+    payload = {'kind': 'odemis-tiff-analyser/image-preset', 'version': 1}
+    payload.update({k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS})
+    Path(path).write_text(json.dumps(payload, indent=2), encoding='utf-8')
+
+
+def from_file(path) -> dict:
+    raw = json.loads(Path(path).read_text(encoding='utf-8'))
+    if not isinstance(raw, dict):
+        raise ValueError('the file does not contain a preset object')
+    kind = raw.get('kind')
+    if kind and kind != 'odemis-tiff-analyser/image-preset':
+        raise ValueError(f'unexpected preset kind: {kind}')
+    merged = dict(DEFAULTS)
+    merged.update({k: v for k, v in raw.items() if k in DEFAULTS})
+    merged['background'] = merged['background'] if merged['background'] in \
+        [key for key, _ in BACKGROUNDS] else DEFAULTS['background']
+    try:
+        merged['font_size'] = max(4, min(48, int(merged['font_size'])))
+        merged['dpi'] = max(72, min(1200, int(merged['dpi'])))
+    except (TypeError, ValueError):
+        merged['font_size'] = DEFAULTS['font_size']
+        merged['dpi'] = DEFAULTS['dpi']
+    merged['bold'] = bool(merged['bold'])
+    merged['grid'] = bool(merged['grid'])
+    merged['transparent'] = bool(merged['transparent'])
+    merged['font_family'] = str(merged.get('font_family') or '')
+    return merged
+
+
 def resolve_background(preset: dict) -> str:
     if preset.get('transparent'):
         return 'none'
