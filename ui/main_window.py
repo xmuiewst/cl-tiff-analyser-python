@@ -15,7 +15,7 @@ from core.mappings import (OperationCancelled, build_band_cumsum, compute_mappin
 from core.processing import (DENOISE_OPTIONS, SMOOTHING_OPTIONS, apply_denoise,
                              denoise_statistics, hann_smooth)
 from core.reader import OdemisError, read_odemis_tiff
-from core.writer import write_cropped_tiff, write_full_odemis_tiff
+from core.writer import write_full_odemis_tiff
 from .result_dialogs import LineScanDialog, RoiAverageDialog
 from .map_panel import MapPanel
 from .spectrum_panel import SpectrumPanel
@@ -964,12 +964,9 @@ class MainWindow(QMainWindow):
             if choice == 'full':
                 default = self.data.fullpath.with_name(
                     f'{self.data.fullpath.stem}_export.ome.tiff')
-            elif choice == 'roi':
-                default = self.data.fullpath.with_name(
-                    f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.ome.tiff')
             else:
                 default = self.data.fullpath.with_name(
-                    f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.tif')
+                    f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.ome.tiff')
             path, _ = QFileDialog.getSaveFileName(
                 self, 'Export as OME-TIFF', str(default), 'TIFF files (*.tif *.tiff)')
             if not path:
@@ -986,7 +983,7 @@ class MainWindow(QMainWindow):
                         instrument_xml=self.data.instrument_xml,
                         extra_settings=self.data.extra_settings)
                     note = 'Full acquisition, every layer.'
-                elif choice == 'roi':
+                else:
                     masked = np.zeros_like(cube)
                     masked[bounds.row_start - 1:bounds.row_end,
                            bounds.col_start - 1:bounds.col_end, :] = \
@@ -1003,11 +1000,6 @@ class MainWindow(QMainWindow):
                         extra_settings=self.data.extra_settings)
                     note = ('SEM layers complete, spectrum zeroed outside the ROI. '
                             'ODEMIS renders it with the geometry of the source file.')
-                else:
-                    sub = crop_cube(cube, bounds)
-                    summary = write_cropped_tiff(path, sub, self.data.wavelengths,
-                                                 self.data.pixel_size_um)
-                    note = 'ROI cube only, no SEM layers.'
             except Exception as error:
                 QMessageBox.critical(self, 'Export failed', str(error))
                 return

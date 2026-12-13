@@ -14,7 +14,7 @@ class OmeExportDialog(QDialog):
     def __init__(self, full_shape, roi_shape, has_roi: bool, has_sem: bool, parent=None):
         super().__init__(parent)
         self.setWindowTitle('Export as OME-TIFF')
-        self.resize(560, 340)
+        self.resize(560, 280)
         self.choice = 'full'
 
         root = QVBoxLayout(self)
@@ -34,16 +34,13 @@ class OmeExportDialog(QDialog):
         roi.setEnabled(has_roi and has_sem)
         self._group.addButton(roi)
         root.addWidget(roi)
-        hint = _size_hint(*roi_shape) if has_roi else 'Select an ROI on the main map first'
-        if has_roi and not has_sem:
-            hint = 'This file has no SEM survey image'
+        if not has_roi:
+            hint = 'Select an ROI on the main map first'
+        elif not has_sem:
+            hint = 'This file carries no SEM survey image'
+        else:
+            hint = _size_hint(*roi_shape)
         root.addWidget(self._hint(hint))
-
-        cube = QRadioButton('ROI spectrum only - smallest file, no SEM layers')
-        cube.setEnabled(has_roi)
-        self._group.addButton(cube)
-        root.addWidget(cube)
-        root.addWidget(self._hint(_size_hint(*(roi_shape if has_roi else full_shape))))
 
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -54,7 +51,6 @@ class OmeExportDialog(QDialog):
 
         self._buttons_full = full
         self._buttons_roi = roi
-        self._buttons_cube = cube
 
     def _hint(self, text: str) -> QLabel:
         label = QLabel(text)
@@ -63,10 +59,5 @@ class OmeExportDialog(QDialog):
         return label
 
     def _accept(self) -> None:
-        if self._buttons_full.isChecked():
-            self.choice = 'full'
-        elif self._buttons_roi.isChecked():
-            self.choice = 'roi'
-        else:
-            self.choice = 'cube'
+        self.choice = 'full' if self._buttons_full.isChecked() else 'roi'
         self.accept()

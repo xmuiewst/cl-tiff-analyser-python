@@ -303,7 +303,8 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | --- | --- | --- |
 | Full acquisition | 预览 + SEM 巡视图 + 并发图 + 全部波段，ODEMIS 可直接打开 | 7.6 MB |
 | ROI, keeping SEM layers | SEM 图层完整，光谱栈保持原网格、ROI 外置 0，几何关系与源文件一致 | 2.7 MB |
-| ROI spectrum only | 只有光谱页，不含 SEM 图层，最轻 | 1.6 MB |
+
+既然已经适配 ODEMIS，不再单独提供「仅光谱页」的裁剪导出；真只要数值时用光谱的 CSV 导出更方便。
 
 写出的 OME-TIFF 与源文件同构：4 个 TIFF 序列、`SubFileType`、LZW 压缩、每通道 `EmissionWavelength`、`TiffData` 的 `FirstC` 与 `Plane` 位置。
 
@@ -597,7 +598,8 @@ The per-panel dropdowns are gone: the colour axis moved to the right control col
 | --- | --- | --- |
 | Full acquisition | preview + SEM survey + concurrent + every band, ODEMIS opens it directly | 7.6 MB |
 | ROI, keeping SEM layers | SEM layers complete, spectrum on the source grid with the rest zeroed, same geometry as the source | 2.7 MB |
-| ROI spectrum only | spectral pages only, no SEM layers, smallest | 1.6 MB |
+
+Now that ODEMIS is supported there is no separate spectral-pages-only crop; reach for the spectrum CSV when you only want numbers.
 
 The written OME-TIFF mirrors the source: four series, `SubFileType`, LZW, one `EmissionWavelength` per channel, plus `TiffData` `FirstC` and `Plane` positions.
 
