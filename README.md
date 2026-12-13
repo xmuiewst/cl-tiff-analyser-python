@@ -276,41 +276,25 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 3. 至少 4 个点才能拟合 3 参数模型
 4. 所有点的峰值提取应来自同一套判据
 
-### 10. 两种 TIFF 导出
+### 10. 导出
 
 | 选项 | 产物 |
 | --- | --- |
 | `-- Export --` | 占位项，执行后自动回到这里 |
 | `Image or data...` | PNG（带标题、µm 坐标轴和色标条，300 dpi）/ MAT / CSV 等 |
-| `ODEMIS OME-TIFF...` | **完整四图像，ODEMIS 可打开** |
-| `Cropped TIFF...` | 仅 ROI 的裁剪立方体，轻量 |
+| `Export as OME-TIFF...` | 弹出对话框，三选一（见下）|
 
-| | ODEMIS OME-TIFF | Cropped TIFF |
+**Export as OME-TIFF** 会先问要写什么：
+
+| 选项 | 内容 | 典型体积 |
 | --- | --- | --- |
-| 页结构 | 4 图像（预览 + 巡视图 + 并发图 + 光谱） | 只有光谱页 |
-| ODEMIS 兼容 | **是** | 否 |
-| 保留 SEM 图层 | 是 | 否 |
+| Full acquisition | 预览 + SEM 巡视图 + 并发图 + 全部波段，ODEMIS 可直接打开 | 7.6 MB |
+| ROI, keeping SEM layers | SEM 图层完整，光谱栈保持原网格、ROI 外置 0，几何关系与源文件一致 | 2.7 MB |
+| ROI spectrum only | 只有光谱页，不含 SEM 图层，最轻 | 1.6 MB |
 
-写出的 OME-TIFF 与源文件同构：4 个 TIFF 序列、`SubFileType`、LZW 压缩、每通道 `EmissionWavelength`、`TiffData` 的 `FirstC` 映射、`Plane`、`Channel` 内的 `Filter` 与 `DetectorSettings`，以及原样的 `ExtraSettings` 采集参数。
+写出的 OME-TIFF 与源文件同构：4 个 TIFF 序列、`SubFileType`、LZW 压缩、每通道 `EmissionWavelength`、`TiffData` 的 `FirstC` 与 `Plane` 位置。
 
-导出下拉执行后自动回到占位项，所以**可以连续重复导出同一格式**。
-
-实测（6kV，31×31 ROI）：
-
-```
-Cropped : 1024 页, 1.67 MB, 重新导入后数据完全一致
-ODEMIS  : 1027 页, 7.59 MB, 4 个 Image, 1024 个 EmissionWavelength
-```
-
-
-**ROI OME-TIFF（保留 SEM 图层）** —— 第三种导出，用于把局部结果带回仪器软件：
-
-- 合成预览图、SEM 巡视图、并发图都**保留完整**（384×512 等原尺寸）
-- 光谱栈保持**原网格尺寸**（如 75×75），ROI 以外全部置 0
-
-由于几何关系与原始采集完全一致，ODEMIS 打开后的表现和原文件相同，只是数据范围收窄。
-
-> 实测结论：ODEMIS 把整个光谱栈当作一个图像渲染，0 值也会显示，因此无法只让 ROI 那一小块可见。ROI 边界需要在 ODEMIS 内借助其自身的显示工具辨认。
+导出下拉执行后自动回到占位项，所以**可以连续重复导出**。
 ### 11. 特殊数据
 
 **角分辨（AR）**：页名为 `Angle-resolved` 的文件自动识别。这类文件**没有波长标定**（`Spectrograph/@wavelength` 为 `0.0`），软件用**通道序号**（1…N）作轴并明确标注，绝不编造 400–800 nm。峰值图改名 **Peak Channel**，用非波长色图。
@@ -573,39 +557,25 @@ Right column `Analysis` -> `Trend / fit panel` -> `Open`.
 3. Three-parameter models need at least four points.
 4. Every point should use the same peak-extraction criterion.
 
-### The two TIFF exports
+### Exports
 
-| Option | Output |
+| Option | Result |
 | --- | --- |
-| `-- Export --` | Placeholder, restored after each action |
+| `-- Export --` | placeholder, resets after use |
 | `Image or data...` | PNG (title, µm axes and colour bar, 300 dpi) / MAT / CSV |
-| `ODEMIS OME-TIFF...` | **Full four-image layout that ODEMIS can open** |
-| `Cropped TIFF...` | ROI cube only, lightweight |
+| `Export as OME-TIFF...` | asks which layout to write (below) |
 
-| | ODEMIS OME-TIFF | Cropped TIFF |
+**Export as OME-TIFF** asks first:
+
+| Option | Contents | Typical size |
 | --- | --- | --- |
-| Pages | 4 images (preview + survey + concurrent + spectrum) | Spectral pages only |
-| ODEMIS compatible | **yes** | no |
-| Keeps SEM layers | yes | no |
+| Full acquisition | preview + SEM survey + concurrent + every band, ODEMIS opens it directly | 7.6 MB |
+| ROI, keeping SEM layers | SEM layers complete, spectrum on the source grid with the rest zeroed, same geometry as the source | 2.7 MB |
+| ROI spectrum only | spectral pages only, no SEM layers, smallest | 1.6 MB |
 
-The ODEMIS export reproduces the source layout: four TIFF series, `SubFileType` on the preview page, LZW compression, one `EmissionWavelength` per channel, `FirstC` mapping in `TiffData`, `Plane` entries, `Filter` and `DetectorSettings` inside each channel, and the original `ExtraSettings` acquisition parameters.
+The written OME-TIFF mirrors the source: four series, `SubFileType`, LZW, one `EmissionWavelength` per channel, plus `TiffData` `FirstC` and `Plane` positions.
 
-The dropdown resets to the placeholder after each action, so **the same format can be exported repeatedly**.
-
-```
-Cropped : 1024 pages, 1.67 MB, re-imports with identical pixel data
-ODEMIS  : 1027 pages, 7.59 MB, 4 Image elements, 1024 EmissionWavelength
-```
-
-
-**ROI OME-TIFF (keep SEM layers)** — a third export for carrying local results back to the instrument software:
-
-- Composited preview, SEM survey and concurrent images stay **complete** (original sizes such as 384×512)
-- The spectral stack keeps its **original grid size** (for example 75×75) with everything outside the ROI set to zero
-
-Because the geometry matches the source acquisition exactly, ODEMIS renders it the same way, only with a narrower data range.
-
-> Measured behaviour: ODEMIS renders the whole spectral stack as one image and zero counts as data, so the ROI cannot be made the only visible region. Distinguishing the ROI boundary needs ODEMIS's own display tools.
+The dropdown resets after use, so **repeated exports work without reselecting**.
 ### Special data
 
 **Angle-resolved (AR)**: files whose pages are named `Angle-resolved` are recognised automatically. They carry **no wavelength calibration** (`Spectrograph/@wavelength` is `0.0`), so the app uses the **spectral channel index** (1..N) and labels it explicitly rather than inventing a 400-800 nm range. Peak maps become **Peak Channel** with a non-wavelength colormap.

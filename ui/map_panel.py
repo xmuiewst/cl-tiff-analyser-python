@@ -9,9 +9,7 @@ EXPORT_PLACEHOLDER = '-- Export --'
 MAP_EXPORT_OPTIONS = [
     ('none', EXPORT_PLACEHOLDER),
     ('imagedata', 'Image or data...'),
-    ('odemistiff', 'ODEMIS OME-TIFF...'),
-    ('croppedtiff', 'Cropped TIFF...'),
-    ('roiodemis', 'ROI OME-TIFF (keep SEM layers)...'),
+    ('odemistiff', 'Export as OME-TIFF...'),
 ]
 SPECTRUM_EXPORT_OPTIONS = [
     ('none', EXPORT_PLACEHOLDER),

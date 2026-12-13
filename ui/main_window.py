@@ -804,102 +804,73 @@ class MainWindow(QMainWindow):
                               cube.shape[0], cube.shape[1]) if len(self.roi_points) == 2 \
             else clamp_bounds((1, 1), (cube.shape[0], cube.shape[1]),
                               cube.shape[0], cube.shape[1])
-        if key == 'roiodemis':
-            if not bounds.valid:
-                QMessageBox.warning(self, 'No ROI', 'Select an ROI first.')
+        if key == 'odemistiff':
+            from .export_dialog import OmeExportDialog
+            has_roi = bool(len(self.roi_points) == 2 and bounds.valid)
+            roi_shape = (bounds.rows, bounds.cols, cube.shape[2]) if has_roi \
+                else (cube.shape[0], cube.shape[1], cube.shape[2])
+            dialog = OmeExportDialog(
+                (cube.shape[0], cube.shape[1], cube.shape[2]),
+                roi_shape, has_roi, self.data.survey_map is not None, self)
+            if not dialog.exec():
                 return
-            if self.data.survey_map is None:
-                QMessageBox.warning(self, 'No SEM layer',
-                                    'This file carries no SEM survey image, so position '
-                                    'alignment cannot be written.')
-                return
-            masked = np.zeros_like(cube)
-            masked[bounds.row_start - 1:bounds.row_end,
-                   bounds.col_start - 1:bounds.col_end, :] = \
-                cube[bounds.row_start - 1:bounds.row_end,
-                     bounds.col_start - 1:bounds.col_end, :]
-            default = self.data.fullpath.with_name(
-                f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.ome.tiff')
+            choice = dialog.choice
+            if choice == 'full':
+                default = self.data.fullpath.with_name(
+                    f'{self.data.fullpath.stem}_export.ome.tiff')
+            elif choice == 'roi':
+                default = self.data.fullpath.with_name(
+                    f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.ome.tiff')
+            else:
+                default = self.data.fullpath.with_name(
+                    f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.tif')
             path, _ = QFileDialog.getSaveFileName(
-                self, 'Save ROI OME-TIFF for ODEMIS', str(default),
-                'TIFF files (*.tif *.tiff)')
+                self, 'Export as OME-TIFF', str(default), 'TIFF files (*.tif *.tiff)')
             if not path:
                 return
             try:
-                summary = write_full_odemis_tiff(
-                    path, masked, self.data.wavelengths,
-                    survey=self.data.survey_map,
-                    concurrent=self.data.concurrent_map,
-                    preview=self.data.preview_image,
-                    pixel_size_um=self.data.pixel_size_um,
-                    acquisition_date=self.data.acquisition_date,
-                    instrument_xml=self.data.instrument_xml,
-                    extra_settings=self.data.extra_settings)
+                if choice == 'full':
+                    summary = write_full_odemis_tiff(
+                        path, cube, self.data.wavelengths,
+                        survey=self.data.survey_map,
+                        concurrent=self.data.concurrent_map,
+                        preview=self.data.preview_image,
+                        pixel_size_um=self.data.pixel_size_um,
+                        acquisition_date=self.data.acquisition_date,
+                        instrument_xml=self.data.instrument_xml,
+                        extra_settings=self.data.extra_settings)
+                    note = 'Full acquisition, every layer.'
+                elif choice == 'roi':
+                    masked = np.zeros_like(cube)
+                    masked[bounds.row_start - 1:bounds.row_end,
+                           bounds.col_start - 1:bounds.col_end, :] = \
+                        cube[bounds.row_start - 1:bounds.row_end,
+                             bounds.col_start - 1:bounds.col_end, :]
+                    summary = write_full_odemis_tiff(
+                        path, masked, self.data.wavelengths,
+                        survey=self.data.survey_map,
+                        concurrent=self.data.concurrent_map,
+                        preview=self.data.preview_image,
+                        pixel_size_um=self.data.pixel_size_um,
+                        acquisition_date=self.data.acquisition_date,
+                        instrument_xml=self.data.instrument_xml,
+                        extra_settings=self.data.extra_settings)
+                    note = ('SEM layers complete, spectrum zeroed outside the ROI. '
+                            'ODEMIS renders it with the geometry of the source file.')
+                else:
+                    sub = crop_cube(cube, bounds)
+                    summary = write_cropped_tiff(path, sub, self.data.wavelengths,
+                                                 self.data.pixel_size_um)
+                    note = 'ROI cube only, no SEM layers.'
             except Exception as error:
-                QMessageBox.critical(self, 'Save failed', str(error))
+                QMessageBox.critical(self, 'Export failed', str(error))
                 return
             QMessageBox.information(
                 self, 'Saved',
                 f'{summary.pages} pages, '
-                f'{summary.size_bytes / 1024 / 1024:.2f} MB\n{path}\n\n'
-                'The SEM images are complete. The spectral stack keeps the original '
-                'grid size, with everything outside the ROI set to zero, so ODEMIS '
-                'reproduces the same geometry as the source acquisition.')
-            self._status(f'ROI OME-TIFF saved: {path}')
+                f'{summary.size_bytes / 1024 / 1024:.2f} MB\n{path}\n\n' + note)
+            self._status(f'OME-TIFF saved: {path}')
             return
-        if key == 'croppedtiff':
-            if not bounds.valid:
-                QMessageBox.warning(self, 'No ROI', 'Select an ROI first.')
-                return
-            sub = crop_cube(cube, bounds)
-            default = self.data.fullpath.with_name(
-                f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.tif')
-            path, _ = QFileDialog.getSaveFileName(
-                self, 'Save cropped ROI cube', str(default), 'TIFF files (*.tif *.tiff)')
-            if not path:
-                return
-            try:
-                summary = write_cropped_tiff(path, sub, self.data.wavelengths,
-                                             self.data.pixel_size_um)
-            except Exception as error:
-                QMessageBox.critical(self, 'Save failed', str(error))
-                return
-            QMessageBox.information(
-                self, 'Saved',
-                f'{summary.pages} pages, {summary.size_bytes / 1024 / 1024:.2f} MB\n{path}')
-            self._status(f'Cropped TIFF saved: {path}')
-            return
-        if key == 'odemistiff':
-            default = self.data.fullpath.with_name(
-                f'{self.data.fullpath.stem}_odemis.tif')
-            path, _ = QFileDialog.getSaveFileName(
-                self, 'Save ODEMIS-compatible OME-TIFF', str(default),
-                'TIFF files (*.tif *.tiff)')
-            if not path:
-                return
-            sub = crop_cube(cube, bounds)
-            survey = None
-            concurrent = None
-            preview = None
-            if self.roi_points and bounds.valid:
-                survey = self.data.survey_map
-                concurrent = self.data.concurrent_map
-                preview = self.data.preview_image
-            try:
-                summary = write_full_odemis_tiff(
-                    path, sub, self.data.wavelengths,
-                    survey=survey, concurrent=concurrent, preview=preview,
-                    pixel_size_um=self.data.pixel_size_um,
-                    acquisition_date=self.data.acquisition_date,
-                    instrument_xml=self.data.instrument_xml,
-                    extra_settings=self.data.extra_settings)
-            except Exception as error:
-                QMessageBox.critical(self, 'Save failed', str(error))
-                return
-            QMessageBox.information(
-                self, 'Saved',
-                f'{summary.pages} pages, {summary.size_bytes / 1024 / 1024:.2f} MB\n{path}')
-            self._status(f'ODEMIS OME-TIFF saved: {path}')
     def _export_image(self, panel: MapPanel, which: str) -> None:
         path, _ = QFileDialog.getSaveFileName(
             self, 'Export image',
