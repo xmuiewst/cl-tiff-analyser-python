@@ -1,7 +1,7 @@
 from __future__ import annotations
 import numpy as np
 from PyQt6.QtCore import QPointF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib import colormaps
@@ -51,6 +51,7 @@ def _short(value: float) -> str:
 class ImageView(QWidget):
     pixelClicked = pyqtSignal(int, int)
     roiCornerPicked = pyqtSignal(int, int)
+    activated = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
         self._pixmap: QPixmap | None = None
@@ -75,6 +76,9 @@ class ImageView(QWidget):
         layout.addWidget(self._label)
     def set_pick_mode(self, mode: str) -> None:
         self._pick_mode = mode
+
+    def set_colour_bar_visible(self, on: bool) -> None:
+        self._show_bar = on
     def clear(self) -> None:
         self._pixmap = None
         self._shape = (0, 0)
@@ -231,6 +235,8 @@ class ImageView(QWidget):
             gradient.setColorAt(1.0 - t, QColor(int(r * 255), int(g * 255), int(b * 255)))
         return gradient
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.activated.emit()
         if self._pixmap is None or event.button() != Qt.MouseButton.LeftButton:
             return
         position = event.position()
@@ -254,6 +260,13 @@ class ImageView(QWidget):
         self._redraw()
 
 class PlotCanvas(FigureCanvasQTAgg):
+    activated = pyqtSignal()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.activated.emit()
+        super().mousePressEvent(event)
+
     def __init__(self, parent=None, height: int = 240):
         self._figure = Figure(figsize=(5, 3), dpi=100, facecolor=plot_background())
         super().__init__(self._figure)
@@ -274,3 +287,22 @@ class MetricLabel(QLabel):
         super().__init__(text, parent)
         self.setObjectName('statusHint')
         self.setWordWrap(True)
+
+def colormap_preview(name: str, width: int = 72, height: int = 14) -> QPixmap:
+    pixmap = QPixmap(width, height)
+    painter = QPainter(pixmap)
+    lut = _colormap_lut(name)
+    for x in range(width):
+        index = int(round(x * 255 / max(1, width - 1)))
+        r, g, b = (int(v) for v in lut[index])
+        painter.setPen(QColor(r, g, b))
+        painter.drawLine(x, 0, x, height)
+    painter.end()
+    return pixmap
+
+
+def colormap_combo_entries(combo, options) -> None:
+    combo.setIconSize(QSize(72, 14))
+    for key, label in options:
+        combo.addItem(QIcon(colormap_preview(key)), label, key)
+

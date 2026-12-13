@@ -146,6 +146,15 @@ QFrame#card { background: @panel; border: 1px solid @border; border-radius: 8px;
 QCheckBox { spacing: 6px; }
 QCheckBox::indicator { width: 14px; height: 14px; border-radius: 3px; border: 1px solid @border_strong; background: @input_bg; }
 QCheckBox::indicator:checked { background: @accent; border-color: @accent; }
+MapPanel, SpectrumPanel {
+    border: 1px solid @border;
+    border-radius: 8px;
+    background: @panel;
+}
+MapPanel[selected="true"], SpectrumPanel[selected="true"] {
+    border: 2px solid @accent_light;
+    background: @panel_alt;
+}
 QMenu { background: @panel; border: 1px solid @border; color: @fg; }
 QMenu::item:selected { background: @accent; color: #ffffff; }
 QDialog { background: @window_bg; }

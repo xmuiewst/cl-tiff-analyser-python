@@ -1,21 +1,20 @@
 from __future__ import annotations
 import numpy as np
 from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from core.fitting import fit_multi_peak
 from .theme import plot_accent, plot_raw
 from .widgets import PlotCanvas
-SPECTRUM_EXPORT_OPTIONS = [
-    ('none', '-- Export --'),
-    ('image', 'Image...'),
-    ('excel', 'Data (CSV)...'),
-]
 
 class SpectrumPanel(QWidget):
-    exportRequested = pyqtSignal(str)
     fitModeChanged = pyqtSignal(bool)
+    activated = pyqtSignal()
+
     def __init__(self, title: str, parent=None):
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setProperty('selected', False)
         self._wavelengths: np.ndarray | None = None
         self._intensities: np.ndarray | None = None
         self._raw: tuple[np.ndarray, np.ndarray] | None = None
@@ -30,27 +29,18 @@ class SpectrumPanel(QWidget):
         root.addWidget(self.title_label)
         self.canvas = PlotCanvas(self, height=240)
         self.canvas.mpl_connect('button_press_event', self._on_click)
+        self.canvas.activated.connect(self.activated)
         root.addWidget(self.canvas, 1)
         bottom = QHBoxLayout()
-        from PyQt6.QtWidgets import QComboBox
-        self.export_combo = QComboBox()
-        for key, label in SPECTRUM_EXPORT_OPTIONS:
-            self.export_combo.addItem(label, key)
-        self.export_combo.activated.connect(self._on_export)
-        bottom.addWidget(self.export_combo, 1)
         self.hint_label = QLabel('Click the plot to toggle fitting')
         self.hint_label.setObjectName('statusHint')
-        bottom.addWidget(self.hint_label, 2)
+        bottom.addWidget(self.hint_label, 1)
         root.addLayout(bottom)
-    def _on_export(self, _index: int) -> None:
-        from PyQt6.QtWidgets import QComboBox
-        combo: QComboBox = self.export_combo
-        key = combo.currentData()
-        index = combo.findData('none')
-        if index >= 0:
-            combo.setCurrentIndex(index)
-        if key and key != 'none':
-            self.exportRequested.emit(key)
+
+    def set_selected(self, on: bool) -> None:
+        self.setProperty('selected', on)
+        self.style().unpolish(self)
+        self.style().polish(self)
     @property
     def fit_mode(self) -> bool:
         return self._fit_mode

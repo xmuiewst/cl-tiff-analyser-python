@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout,
                              QGroupBox, QHBoxLayout, QLabel, QMainWindow,
                              QMessageBox, QProgressDialog, QPushButton, QSlider,
                              QSplitter, QVBoxLayout, QWidget)
-from core.colormaps import visible_rgb
+from core.colormaps import COLORMAP_OPTIONS, visible_rgb
 from core.fitting import fit_multi_peak
 from core.geometry import clamp_bounds, crop_cube, line_scan_profile
 from core.mappings import (OperationCancelled, build_band_cumsum, compute_mapping,
@@ -21,7 +21,7 @@ from .map_panel import MapPanel
 from .spectrum_panel import SpectrumPanel
 from .trend_dialog import TrendDialog
 from . import theme
-from .widgets import MetricLabel
+from .widgets import MetricLabel, colormap_combo_entries
 DISPLAY_MODES = [
     ('clband', 'CL Band Intensity'),
     ('survey', 'SEM Survey (as acquired)'),
@@ -57,6 +57,7 @@ class MainWindow(QMainWindow):
         self.picking_mode = 'pixel'
         self.line_scan_points: list[tuple[int, int]] = []
         self.roi_selected_pixel: tuple[int, int] | None = None
+        self.selected_area = 'total_map'
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
         self._band_timer = QTimer(self)
@@ -67,8 +68,90 @@ class MainWindow(QMainWindow):
         self._build_menu()
         self._connect_signals()
 
+    def _open_url(self, url: str) -> None:
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(url))
+
+    def _show_shortcuts(self) -> None:
+        QMessageBox.information(
+            self, 'Keyboard shortcuts',
+            'Ctrl+O   Import an ODEMIS TIFF\n'
+            'Ctrl+E   Export the selected area as an image\n'
+            'Ctrl+Q   Quit\n\n'
+            'Click a panel first so Export knows what to act on.\n'
+            'Click a spectrum plot to toggle the peak fit.')
+
+    def _show_about(self) -> None:
+        version = QApplication.applicationVersion()
+        QMessageBox.about(
+            self, 'About ODEMIS TIFF Analyser',
+            f'<b>ODEMIS TIFF Analyser</b><br>Version {version}<br><br>'
+            'Reads, explores, analyses and writes back ODEMIS / Delmic SPARC<br>'
+            'cathodoluminescence spectral TIFF files.<br><br>'
+            'MIT licence. Built with PyQt6, numpy, scipy, tifffile and matplotlib.')
+
+    def _toggle_colourbar(self, on: bool) -> None:
+        for panel in (self.total_map, self.roi_map):
+            panel.view.set_colour_bar_visible(on)
+            panel.view.update()
+
+    def _area_panels(self) -> dict:
+        return {'total_map': self.total_map, 'total_spectrum': self.total_spectrum,
+                'roi_map': self.roi_map, 'roi_spectrum': self.roi_spectrum}
+
+    def _area_label(self, name: str) -> str:
+        return {'total_map': 'Total map', 'total_spectrum': 'Total spectrum',
+                'roi_map': 'ROI map', 'roi_spectrum': 'ROI spectrum'}.get(name, name)
+
+    def _set_selected_area(self, name: str) -> None:
+        self.selected_area = name
+        for key, panel in self._area_panels().items():
+            panel.set_selected(key == name)
+        is_map = name in ('total_map', 'roi_map')
+        self.export_data_action.setText('Data...' if is_map else 'Data (CSV)...')
+        self.export_ome_action.setEnabled(is_map)
+        self.colormap_combo.setEnabled(is_map)
+        self.colormap_label.setText(
+            f'Colour axis - {self._area_label(name)}' if is_map
+            else 'Colour axis - maps only')
+        if is_map:
+            key = self.total_colormap if name == 'total_map' else self.roi_colormap
+            index = self.colormap_combo.findData(key)
+            if index >= 0:
+                self.colormap_combo.setCurrentIndex(index)
+        self._status(f'Selected: {self._area_label(name)}')
+
+    def _on_colormap_chosen(self, _index: int) -> None:
+        key = self.colormap_combo.currentData()
+        which = 'total' if self.selected_area == 'total_map' else 'roi'
+        self._set_colormap(which, key)
+
     def _build_menu(self) -> None:
         bar = self.menuBar()
+        file_menu = bar.addMenu('&File')
+        import_action = QAction('Import TIFF...', self)
+        import_action.setShortcut('Ctrl+O')
+        import_action.triggered.connect(self._import)
+        file_menu.addAction(import_action)
+        file_menu.addSeparator()
+        export_menu = file_menu.addMenu('Export selected area')
+        self.export_image_action = QAction('Image (PNG)...', self)
+        self.export_image_action.setShortcut('Ctrl+E')
+        self.export_image_action.triggered.connect(lambda: self._export_selected('image'))
+        export_menu.addAction(self.export_image_action)
+        self.export_data_action = QAction('Data (CSV)...', self)
+        self.export_data_action.triggered.connect(lambda: self._export_selected('data'))
+        export_menu.addAction(self.export_data_action)
+        self.export_ome_action = QAction('OME-TIFF...', self)
+        self.export_ome_action.triggered.connect(lambda: self._export_selected('ome'))
+        export_menu.addAction(self.export_ome_action)
+        file_menu.addSeparator()
+        quit_action = QAction('Quit', self)
+        quit_action.setShortcut('Ctrl+Q')
+        quit_action.triggered.connect(self.close)
+        file_menu.addAction(quit_action)
+
         view = bar.addMenu('&View')
         sub = view.addMenu('Theme')
         group = QActionGroup(self)
@@ -82,9 +165,31 @@ class MainWindow(QMainWindow):
             group.addAction(action)
             sub.addAction(action)
         view.addSeparator()
-        quit_action = QAction('Quit', self)
-        quit_action.triggered.connect(self.close)
-        view.addAction(quit_action)
+        self.colourbar_action = QAction('Colour bar on maps', self, checkable=True)
+        self.colourbar_action.setChecked(True)
+        self.colourbar_action.toggled.connect(self._toggle_colourbar)
+        view.addAction(self.colourbar_action)
+
+        help_menu = bar.addMenu('&Help')
+        docs = QAction('Documentation', self)
+        docs.triggered.connect(lambda: self._open_url(
+            'https://github.com/xmuiewst/odemis-tiff-analyser-install#readme'))
+        help_menu.addAction(docs)
+        shortcuts = QAction('Keyboard shortcuts', self)
+        shortcuts.triggered.connect(self._show_shortcuts)
+        help_menu.addAction(shortcuts)
+        issues = QAction('Report an issue', self)
+        issues.triggered.connect(lambda: self._open_url(
+            'https://github.com/xmuiewst/odemis-tiff-analyser-install/issues'))
+        help_menu.addAction(issues)
+        help_menu.addSeparator()
+        updates = QAction('Check for updates', self)
+        updates.triggered.connect(lambda: self._open_url(
+            'https://github.com/xmuiewst/odemis-tiff-analyser-install/releases/latest'))
+        help_menu.addAction(updates)
+        about = QAction('About', self)
+        about.triggered.connect(self._show_about)
+        help_menu.addAction(about)
 
     def _apply_theme(self, name: str) -> None:
         theme.set_theme(name)
@@ -113,7 +218,7 @@ class MainWindow(QMainWindow):
         grid = QGridLayout(grid_host)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(8)
-        self.total_map = MapPanel('Total / Import Intensity Mapping', show_import=True)
+        self.total_map = MapPanel('Total / Import Intensity Mapping')
         self.total_spectrum = SpectrumPanel('Total / Import Spectrum')
         self.roi_map = MapPanel('ROI Mapping')
         self.roi_spectrum = SpectrumPanel('ROI Spectrum')
@@ -174,6 +279,17 @@ class MainWindow(QMainWindow):
         display_layout.addWidget(self.roi_status)
         display_layout.addStretch(1)
         column.addWidget(display_box)
+        colormap_box = QGroupBox('Colour axis')
+        colormap_layout = QVBoxLayout(colormap_box)
+        colormap_layout.setSpacing(6)
+        self.colormap_label = QLabel('Colour axis - Total map')
+        self.colormap_label.setObjectName('statusHint')
+        colormap_layout.addWidget(self.colormap_label)
+        self.colormap_combo = QComboBox()
+        colormap_combo_entries(self.colormap_combo, COLORMAP_OPTIONS)
+        self.colormap_combo.activated.connect(self._on_colormap_chosen)
+        colormap_layout.addWidget(self.colormap_combo)
+        column.addWidget(colormap_box)
         analysis_box = QGroupBox('Analysis')
         analysis_layout = QVBoxLayout(analysis_box)
         analysis_layout.setSpacing(6)
@@ -183,10 +299,10 @@ class MainWindow(QMainWindow):
         analysis_layout.addWidget(self.analysis_combo)
         self.analysis_button = QPushButton('Open')
         analysis_layout.addWidget(self.analysis_button)
-        self.export_combo = QComboBox()
-        self.export_combo.addItem('Analysis report (CSV)', 'report')
-        self.export_combo.addItem('Publication figure', 'figure')
-        analysis_layout.addWidget(self.export_combo)
+        self.analysis_export_combo = QComboBox()
+        self.analysis_export_combo.addItem('Analysis report (CSV)', 'report')
+        self.analysis_export_combo.addItem('Publication figure', 'figure')
+        analysis_layout.addWidget(self.analysis_export_combo)
         self.export_button = QPushButton('Export')
         analysis_layout.addWidget(self.export_button)
         self.metrics_label = MetricLabel('')
@@ -195,24 +311,22 @@ class MainWindow(QMainWindow):
         column.addStretch(1)
         return host
     def _connect_signals(self) -> None:
-        self.total_map.importRequested.connect(self._import)
         self.total_map.mappingRequested.connect(
             lambda key: self._set_mapping('total', key))
         self.total_map.fwhmChanged.connect(lambda key: self._set_mapping('total', key))
-        self.total_map.colormapChanged.connect(lambda key: self._set_colormap('total', key))
-        self.total_map.exportRequested.connect(lambda key: self._export('total', key))
         self.total_map.pixelClicked.connect(lambda r, c: self._pick_pixel(r, c, 'total'))
         self.total_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'total'))
         self.roi_map.mappingRequested.connect(lambda key: self._set_mapping('roi', key))
         self.roi_map.fwhmChanged.connect(lambda key: self._set_mapping('roi', key))
-        self.roi_map.colormapChanged.connect(lambda key: self._set_colormap('roi', key))
-        self.roi_map.exportRequested.connect(lambda key: self._export('roi', key))
         self.roi_map.pixelClicked.connect(lambda r, c: self._pick_pixel(r, c, 'roi'))
         self.roi_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'roi'))
-        self.total_spectrum.exportRequested.connect(
-            lambda key: self._export_spectrum('total', key))
-        self.roi_spectrum.exportRequested.connect(
-            lambda key: self._export_spectrum('roi', key))
+        self.total_map.activated.connect(lambda: self._set_selected_area('total_map'))
+        self.roi_map.activated.connect(lambda: self._set_selected_area('roi_map'))
+        self.total_spectrum.activated.connect(
+            lambda: self._set_selected_area('total_spectrum'))
+        self.roi_spectrum.activated.connect(
+            lambda: self._set_selected_area('roi_spectrum'))
+
         self.display_combo.activated.connect(lambda _: self._on_display_mode())
         self.smooth_combo.activated.connect(lambda _: self._on_smoothing())
         self.denoise_combo.activated.connect(lambda _: self._on_denoise())
@@ -362,12 +476,13 @@ class MainWindow(QMainWindow):
         if self.total_colormap != 'visible':
             return self.total_colormap
         self.total_colormap = 'gray'
-        combo = self.total_map.colormap_combo
-        index = combo.findData('gray')
-        if index >= 0:
-            combo.blockSignals(True)
-            combo.setCurrentIndex(index)
-            combo.blockSignals(False)
+        self.total_map.set_colormap('gray')
+        if self.selected_area == 'total_map':
+            index = self.colormap_combo.findData('gray')
+            if index >= 0:
+                self.colormap_combo.blockSignals(True)
+                self.colormap_combo.setCurrentIndex(index)
+                self.colormap_combo.blockSignals(False)
         return 'gray'
     def _render_raw_total(self) -> None:
         layer = self.display_combo.currentData()
@@ -525,17 +640,22 @@ class MainWindow(QMainWindow):
             self._sync_panel_colormap(panel, resolved)
         self._show_scalar(panel, values, resolved, info.label, info.units)
     def _sync_panel_colormap(self, panel: MapPanel, key: str) -> None:
-        combo = panel.colormap_combo
-        index = combo.findData(key)
-        if index < 0:
-            return
-        combo.blockSignals(True)
-        combo.setCurrentIndex(index)
-        combo.blockSignals(False)
+        panel.set_colormap(key)
         if panel is self.total_map:
             self.total_colormap = key
+            selected = self.selected_area == 'total_map'
         elif panel is self.roi_map:
             self.roi_colormap = key
+            selected = self.selected_area == 'roi_map'
+        else:
+            return
+        if not selected:
+            return
+        index = self.colormap_combo.findData(key)
+        if index >= 0:
+            self.colormap_combo.blockSignals(True)
+            self.colormap_combo.setCurrentIndex(index)
+            self.colormap_combo.blockSignals(False)
     def _show_scalar(self, panel: MapPanel, values: np.ndarray, colormap: str,
                      caption: str, units: str) -> None:
         panel.view.set_image(values, colormap)
@@ -792,6 +912,32 @@ class MainWindow(QMainWindow):
             text = f'pixel [{row}, {col}]  raw peak {peak:.1f} nm  (fit failed)'
         self.metrics_label.setText(text)
 
+    def _export_selected(self, fmt: str) -> None:
+        if self.data is None:
+            QMessageBox.information(self, 'No data', 'Import a TIFF file first.')
+            return
+        area = self.selected_area
+        if area in ('total_map', 'roi_map'):
+            which = 'total' if area == 'total_map' else 'roi'
+            if fmt == 'image':
+                self._export(which, 'imagedata')
+            elif fmt == 'ome':
+                self._export(which, 'odemistiff')
+            else:
+                QMessageBox.information(
+                    self, 'Not available',
+                    'CSV applies to a spectrum. Click a spectrum panel first.')
+            return
+        which = 'total' if area == 'total_spectrum' else 'roi'
+        if fmt == 'image':
+            self._export_spectrum(which, 'image')
+        elif fmt == 'data':
+            self._export_spectrum(which, 'excel')
+        else:
+            QMessageBox.information(
+                self, 'Not available',
+                'OME-TIFF applies to a map. Click a map panel first.')
+
     def _export(self, which: str, key: str) -> None:
         if self.data is None:
             return
@@ -1010,7 +1156,7 @@ class MainWindow(QMainWindow):
             self.roi_status.setText('Line scan: click two points on either map')
             self._status('Line scan: click the start and the end point on either map.')
     def _run_export(self) -> None:
-        key = self.export_combo.currentData()
+        key = self.analysis_export_combo.currentData()
         if self.data is None:
             QMessageBox.information(self, 'No data', 'Import a TIFF file first.')
             return

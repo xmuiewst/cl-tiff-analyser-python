@@ -276,15 +276,28 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 3. 至少 4 个点才能拟合 3 参数模型
 4. 所有点的峰值提取应来自同一套判据
 
-### 10. 导出
+### 10. 菜单与导出
 
-| 选项 | 产物 |
+顶部三个菜单：
+
+| 菜单 | 内容 |
 | --- | --- |
-| `-- Export --` | 占位项，执行后自动回到这里 |
-| `Image or data...` | PNG（带标题、µm 坐标轴和色标条，300 dpi）/ MAT / CSV 等 |
-| `Export as OME-TIFF...` | 弹出对话框，三选一（见下）|
+| **File** | Import TIFF... (Ctrl+O) · Export selected area ▸ · Quit (Ctrl+Q) |
+| **View** | Theme ▸ Dark / Light / Follow system · Colour bar on maps |
+| **Help** | Documentation · Keyboard shortcuts · Report an issue · Check for updates · About |
 
-**Export as OME-TIFF** 会先问要写什么：
+**导出作用于「当前选中的面板」**。单击主图、ROI 图、主光谱或 ROI 光谱中的任意一个，它的边框会高亮，状态栏显示 `Selected: ...`，之后 File → Export selected area 就是导出这一块：
+
+| 选中 | Image (PNG)... | Data (CSV)... | OME-TIFF... |
+| --- | --- | --- | --- |
+| 主图 / ROI 图 | 带标题、µm 坐标轴和色标条的 PNG | — | 见下 |
+| 主光谱 / ROI 光谱 | 当前光谱图 | 波长-强度 CSV | — |
+
+选中光谱时 OME-TIFF 自动禁用，选中地图时 CSV 自动禁用，菜单项会变灰。
+
+导出下拉不再挤在每个面板底部：颜色轴移到右侧控制面板（带渐变预览），导入导出收进 File 菜单。
+
+**OME-TIFF** 会先问要写什么：
 
 | 选项 | 内容 | 典型体积 |
 | --- | --- | --- |
@@ -557,15 +570,28 @@ Right column `Analysis` -> `Trend / fit panel` -> `Open`.
 3. Three-parameter models need at least four points.
 4. Every point should use the same peak-extraction criterion.
 
-### Exports
+### Menus and exports
 
-| Option | Result |
+Three menus:
+
+| Menu | Contents |
 | --- | --- |
-| `-- Export --` | placeholder, resets after use |
-| `Image or data...` | PNG (title, µm axes and colour bar, 300 dpi) / MAT / CSV |
-| `Export as OME-TIFF...` | asks which layout to write (below) |
+| **File** | Import TIFF... (Ctrl+O) · Export selected area ▸ · Quit (Ctrl+Q) |
+| **View** | Theme ▸ Dark / Light / Follow system · Colour bar on maps |
+| **Help** | Documentation · Keyboard shortcuts · Report an issue · Check for updates · About |
 
-**Export as OME-TIFF** asks first:
+**Export acts on the selected panel.** Click the main map, the ROI map, the main spectrum or the ROI spectrum; its border highlights, the status bar reads `Selected: ...`, and File → Export selected area writes that one:
+
+| Selected | Image (PNG)... | Data (CSV)... | OME-TIFF... |
+| --- | --- | --- | --- |
+| Main map / ROI map | PNG with title, µm axes and colour bar | — | see below |
+| Main spectrum / ROI spectrum | the current spectrum figure | wavelength-intensity CSV | — |
+
+OME-TIFF disables itself when a spectrum is selected and CSV when a map is, so the menu tells you what fits.
+
+The per-panel dropdowns are gone: the colour axis moved to the right control column with gradient previews, and import/export moved into File.
+
+**OME-TIFF** asks first:
 
 | Option | Contents | Typical size |
 | --- | --- | --- |
