@@ -123,7 +123,8 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
                        instrument_xml, extra_settings,
                        detector_id='Detector:3', binning='1x255', gain=1.0,
                        readout_rate=3e6, exposure_time=None,
-                       position_x=0.0, position_y=0.0) -> str:
+                       position_x=0.0, position_y=0.0,
+                       spectrum_offset_x=0.0, spectrum_offset_y=0.0) -> str:
     preview_rows, preview_cols = preview_shape[0], preview_shape[1]
     survey_rows, survey_cols = survey_shape
     concurrent_rows, concurrent_cols = concurrent_shape
@@ -188,7 +189,7 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
         f'SizeC="{bands}" SizeZ="1" SizeT="1" Type="uint16" SignificantBits="16" '
         f'PhysicalSizeX="{pixel:.15g}" PhysicalSizeY="{pixel:.15g}">'
         f'{"".join(channel_parts)}'
-        f'{_planes_xml(bands, position_x, position_y, exposure_time)}'
+        f'{_planes_xml(bands, position_x + spectrum_offset_x, position_y + spectrum_offset_y, exposure_time)}'
         f'{_tiffdata_xml(bands, 3)}'
         '</Pixels></Image>')
     return head + omen + instrument + preview_block + survey_block + \
@@ -196,7 +197,8 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
 
 def write_full_odemis_tiff(path, cube, wavelengths, survey=None, concurrent=None,
                            preview=None, pixel_size_um=0.02, acquisition_date='',
-                           instrument_xml='', extra_settings='') -> WriteSummary:
+                           instrument_xml='', extra_settings='',
+                           row_offset=0, col_offset=0) -> WriteSummary:
     path = Path(path)
     warnings: list[str] = []
     data = _normalise_cube(cube, warnings)
@@ -230,7 +232,9 @@ def write_full_odemis_tiff(path, cube, wavelengths, survey=None, concurrent=None
                              readout_rate=params['readout_rate'],
                              exposure_time=params['exposure_time'],
                              position_x=params['position_x'],
-                             position_y=params['position_y'])
+                             position_y=params['position_y'],
+                             spectrum_offset_x=col_offset * pixel_size_um * 1e-6,
+                             spectrum_offset_y=row_offset * pixel_size_um * 1e-6)
     res = 1e4 / pixel_size_um if pixel_size_um and pixel_size_um > 0 else 1e4 / 0.02
     with tifffile.TiffWriter(path) as tif:
         tif.write(rgb, photometric='rgb', description=xml,

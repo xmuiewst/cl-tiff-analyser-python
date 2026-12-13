@@ -762,6 +762,46 @@ class MainWindow(QMainWindow):
                               cube.shape[0], cube.shape[1]) if len(self.roi_points) == 2 \
             else clamp_bounds((1, 1), (cube.shape[0], cube.shape[1]),
                               cube.shape[0], cube.shape[1])
+        if key == 'roiodemis':
+            if not bounds.valid:
+                QMessageBox.warning(self, 'No ROI', 'Select an ROI first.')
+                return
+            if self.data.survey_map is None:
+                QMessageBox.warning(self, 'No SEM layer',
+                                    'This file carries no SEM survey image, so position '
+                                    'alignment cannot be written.')
+                return
+            sub = crop_cube(cube, bounds)
+            default = self.data.fullpath.with_name(
+                f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.ome.tiff')
+            path, _ = QFileDialog.getSaveFileName(
+                self, 'Save ROI OME-TIFF aligned for ODEMIS', str(default),
+                'TIFF files (*.tif *.tiff)')
+            if not path:
+                return
+            try:
+                summary = write_full_odemis_tiff(
+                    path, sub, self.data.wavelengths,
+                    survey=self.data.survey_map,
+                    concurrent=self.data.concurrent_map,
+                    preview=self.data.preview_image,
+                    pixel_size_um=self.data.pixel_size_um,
+                    acquisition_date=self.data.acquisition_date,
+                    instrument_xml=self.data.instrument_xml,
+                    extra_settings=self.data.extra_settings,
+                    row_offset=bounds.row_start - 1,
+                    col_offset=bounds.col_start - 1)
+            except Exception as error:
+                QMessageBox.critical(self, 'Save failed', str(error))
+                return
+            QMessageBox.information(
+                self, 'Saved',
+                f'{summary.pages} pages, '
+                f'{summary.size_bytes / 1024 / 1024:.2f} MB\n{path}\n\n'
+                'The SEM images are complete; the spectral stack covers only the ROI, '
+                'with its position recorded so ODEMIS can place it.')
+            self._status(f'ROI OME-TIFF saved: {path}')
+            return
         if key == 'croppedtiff':
             if not bounds.valid:
                 QMessageBox.warning(self, 'No ROI', 'Select an ROI first.')

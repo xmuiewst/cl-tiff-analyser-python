@@ -11,6 +11,7 @@ MAP_EXPORT_OPTIONS = [
     ('imagedata', 'Image or data...'),
     ('odemistiff', 'ODEMIS OME-TIFF...'),
     ('croppedtiff', 'Cropped TIFF...'),
+    ('roiodemis', 'ROI OME-TIFF (ODEMIS aligned)...'),
 ]
 SPECTRUM_EXPORT_OPTIONS = [
     ('none', EXPORT_PLACEHOLDER),

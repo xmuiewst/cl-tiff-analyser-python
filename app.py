@@ -12,6 +12,96 @@ from ui.main_window import MainWindow
 
 APP_VERSION = '1.1'
 
+CHECKS: list = []
+
+def _register(name, fn):
+    CHECKS.append((name, fn))
+
+def _check_numpy(sample=None):
+    import numpy as np
+    a = np.arange(9, dtype=np.uint16).reshape(3, 3)
+    assert a.sum() == 36
+    return 'numpy ' + np.__version__
+
+def _check_scipy(sample=None):
+    import numpy as np
+    from scipy.signal import savgol_filter
+    from scipy.optimize import curve_fit
+    savgol_filter(np.arange(20, dtype=float), 5, 2)
+    curve_fit(lambda x, a, b: a * x + b, np.arange(10.0), np.arange(10.0) * 2 + 1)
+    return 'scipy ok'
+
+def _check_tifffile(sample=None):
+    import tifffile
+    return 'tifffile ' + tifffile.__version__
+
+def _check_imagecodecs(sample=None):
+    import imagecodecs
+    return 'imagecodecs ' + imagecodecs.__version__
+
+def _check_lzw(sample=None):
+    import os
+    import tempfile
+    import numpy as np
+    import tifffile
+    data = (np.arange(64, dtype=np.uint16).reshape(8, 8) * 7)
+    path = os.path.join(tempfile.gettempdir(), '_odemis_lzw.tif')
+    tifffile.imwrite(path, data, compression='lzw')
+    back = tifffile.imread(path)
+    os.remove(path)
+    assert np.array_equal(data, back), 'round-trip mismatch'
+    return 'LZW write and read ok'
+
+def _check_matplotlib(sample=None):
+    import matplotlib
+    matplotlib.use('Agg')
+    from matplotlib.figure import Figure
+    figure = Figure()
+    figure.add_subplot(111).plot([1, 2, 3], [1, 4, 9])
+    figure.canvas.draw()
+    return 'matplotlib ' + matplotlib.__version__
+
+def _check_pillow(sample=None):
+    from PIL import Image
+    Image.new('RGB', (4, 4), (1, 2, 3))
+    return 'Pillow ok'
+
+def _check_read(sample=None):
+    if not sample:
+        return 'skipped, no file given'
+    import tifffile
+    with tifffile.TiffFile(sample) as handle:
+        return f'{len(handle.pages)} pages, {len(handle.series)} series'
+
+def _register_all() -> None:
+    CHECKS.clear()
+    _register('numpy', _check_numpy)
+    _register('scipy', _check_scipy)
+    _register('tifffile', _check_tifffile)
+    _register('imagecodecs', _check_imagecodecs)
+    _register('LZW write and read', _check_lzw)
+    _register('matplotlib', _check_matplotlib)
+    _register('Pillow', _check_pillow)
+    _register('read sample file', _check_read)
+
+def _run_checks(sample):
+    results = []
+    for name, fn in CHECKS:
+        try:
+            results.append((name, True, fn(sample) or ''))
+        except Exception as error:
+            results.append((name, False, f'{type(error).__name__}: {error}'))
+    return results
+
+def _format(results) -> str:
+    lines = []
+    for name, ok, detail in results:
+        lines.append(('OK   ' if ok else 'FAIL ') + name + ('   ' + detail if detail else ''))
+    passed = sum(1 for _, ok, _ in results if ok)
+    lines.append('')
+    lines.append(f'passed {passed}/{len(results)}')
+    return chr(10).join(lines)
+
 def _icon_path() -> str | None:
     base = Path(sys._MEIPASS) if hasattr(sys, '_MEIPASS') else Path(__file__).resolve().parent
     for name in ('assets/app.ico', 'assets/icon-256.png'):
@@ -31,19 +121,39 @@ def _install_exception_hook() -> None:
             QMessageBox.critical(None, 'Unexpected error', detail[-1500:])
     sys.excepthook = hook
 
+def _run_selftest() -> int:
+    sample = None
+    args = sys.argv[1:]
+    if '--selftest' in args:
+        index = args.index('--selftest')
+        if index + 1 < len(args):
+            candidate = args[index + 1]
+            if Path(candidate).exists():
+                sample = candidate
+    _register_all()
+    results = _run_checks(sample)
+    report = _format(results)
+    out = Path.cwd() / 'selftest-report.txt'
+    try:
+        out.write_text(report, encoding='utf-8')
+    except Exception:
+        out = None
+    print(report)
+    QApplication.instance() or QApplication(sys.argv)
+    text = report + ((chr(10) * 2 + 'Saved to ' + str(out)) if out else '')
+    QMessageBox.information(None, 'Self test', text)
+    return 0 if all(ok for _, ok, _ in results) else 1
+
 def _check_updates(window) -> None:
     found: list = []
-
     def worker():
         with contextlib.suppress(Exception):
             from core.updater import check
             result = check(APP_VERSION)
             if result:
                 found.append(result)
-
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
-
     def poll():
         if thread.is_alive():
             QTimer.singleShot(400, poll)
@@ -55,10 +165,11 @@ def _check_updates(window) -> None:
         dialog.exec()
         if dialog.updated:
             QApplication.instance().quit()
-
     QTimer.singleShot(400, poll)
 
 def main() -> int:
+    if '--selftest' in sys.argv:
+        return _run_selftest()
     _install_exception_hook()
     app = QApplication(sys.argv)
     app.setOrganizationName('XMU')

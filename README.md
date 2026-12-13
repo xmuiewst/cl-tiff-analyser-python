@@ -286,6 +286,16 @@ Cropped : 1024 页, 1.67 MB, 重新导入后数据完全一致
 ODEMIS  : 1027 页, 7.59 MB, 4 个 Image, 1024 个 EmissionWavelength
 ```
 
+
+**ROI OME-TIFF（ODEMIS 对齐）** —— 第三种导出，用于把局部结果带回仪器软件：
+
+- 合成预览图、SEM 巡视图、并发图都**保留完整**（384×512 等原尺寸）
+- 光谱栈只包含 ROI 范围（例如 31×31）
+- OME-XML 的 `Plane PositionX/PositionY` 按 ROI 在原图中的行列偏移换算成物理位移记录
+
+目的是让 ODEMIS 打开后仍能看到完整 SEM 图像，并把 mapping 落在对应的 ROI 位置上。
+
+> 位置换算按标准 OME 语义写入（偏移 = 起始像素 × 像素尺寸）。ODEMIS 是否按此对齐渲染，需在实际仪器软件中确认；若未对齐，可改用普通的裁剪导出。
 ### 11. 特殊数据
 
 **角分辨（AR）**：页名为 `Angle-resolved` 的文件自动识别。这类文件**没有波长标定**（`Spectrograph/@wavelength` 为 `0.0`），软件用**通道序号**（1…N）作轴并明确标注，绝不编造 400–800 nm。峰值图改名 **Peak Channel**，用非波长色图。
@@ -561,6 +571,16 @@ Cropped : 1024 pages, 1.67 MB, re-imports with identical pixel data
 ODEMIS  : 1027 pages, 7.59 MB, 4 Image elements, 1024 EmissionWavelength
 ```
 
+
+**ROI OME-TIFF (ODEMIS aligned)** — a third export for carrying local results back to the instrument software:
+
+- Composited preview, SEM survey and concurrent images stay **complete** (original sizes such as 384×512)
+- The spectral stack covers only the ROI (for example 31×31)
+- `Plane PositionX/PositionY` in the OME-XML carries the physical displacement of the ROI within the parent image
+
+The intent is that ODEMIS still shows the full SEM image and places the mapping at the ROI location.
+
+> The displacement follows standard OME semantics (start pixel multiplied by pixel size). Whether ODEMIS renders the overlay that way has to be confirmed in the instrument software; fall back to the plain cropped export if it does not.
 ### Special data
 
 **Angle-resolved (AR)**: files whose pages are named `Angle-resolved` are recognised automatically. They carry **no wavelength calibration** (`Spectrograph/@wavelength` is `0.0`), so the app uses the **spectral channel index** (1..N) and labels it explicitly rather than inventing a 400-800 nm range. Peak maps become **Peak Channel** with a non-wavelength colormap.
