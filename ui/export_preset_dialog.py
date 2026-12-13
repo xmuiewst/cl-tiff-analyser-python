@@ -170,7 +170,8 @@ class ExportPresetDialog(QDialog):
             self.scale_colour_button.setText('Bar colour  (follows text)')
 
     def _pick_scale_colour(self) -> None:
-        initial = self._scale_colour or '#ffffff'
+        fallback = export_preset.resolve_foreground(self.preset())
+        initial = self._scale_colour or fallback
         chosen = QColorDialog.getColor(QColor(initial), self, 'Scale bar colour')
         if chosen.isValid():
             self._scale_colour = chosen.name()

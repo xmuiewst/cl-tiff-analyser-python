@@ -7,7 +7,7 @@ SCALE_BAR_DEFAULTS = {
     'enabled': False,
     'length_nm': 500,
     'position': 'br',
-    'color': '#ffffff',
+    'color': '',
     'line_width': 2.0,
     'font_size': 10,
 }
@@ -69,8 +69,8 @@ def _merge_scale_bar(raw) -> dict:
 
 def scale_bar_color(preset: dict) -> str:
     bar = preset.get('scale_bar') or {}
-    color = bar.get('color')
-    if color and color != SCALE_BAR_DEFAULTS['color']:
+    color = (bar.get('color') or '').strip()
+    if color:
         return color
     return resolve_foreground(preset)
 

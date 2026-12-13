@@ -1387,6 +1387,7 @@ class MainWindow(QMainWindow):
                 if offset is not None:
                     offset.set_color(foreground)
                     offset.set_fontsize(max(4, font_size - 1))
+                    offset.set_fontweight(weight)
                     if family:
                         offset.set_fontfamily(family)
             bar.outline.set_edgecolor(foreground)
@@ -1403,6 +1404,7 @@ class MainWindow(QMainWindow):
             if offset is not None:
                 offset.set_color(foreground)
                 offset.set_fontsize(max(4, font_size - 1))
+                offset.set_fontweight(weight)
                 if family:
                     offset.set_fontfamily(family)
         for label in list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
