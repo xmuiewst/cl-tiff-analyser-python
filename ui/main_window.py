@@ -6,11 +6,11 @@ from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout,
                              QGroupBox, QHBoxLayout, QLabel, QMainWindow,
                              QMessageBox, QProgressDialog, QPushButton, QSlider,
                              QSplitter, QVBoxLayout, QWidget)
-from core.colormaps import COLORMAP_OPTIONS, palette, visible_rgb
+from core.colormaps import visible_rgb
 from core.fitting import fit_multi_peak
 from core.geometry import clamp_bounds, crop_cube, line_scan_profile
-from core.mappings import (FWHM_METHODS, MAPPING_MODES, OperationCancelled,
-                           compute_mapping, is_band_dependent, is_fwhm_mode)
+from core.mappings import (OperationCancelled, build_band_cumsum, compute_mapping,
+                           is_band_dependent, is_fwhm_mode)
 from core.processing import (DENOISE_OPTIONS, SMOOTHING_OPTIONS, apply_denoise,
                              denoise_statistics, hann_smooth)
 from core.reader import OdemisError, read_odemis_tiff
@@ -55,9 +55,11 @@ class MainWindow(QMainWindow):
         self.picking_mode = 'pixel'
         self.line_scan_points: list[tuple[int, int]] = []
         self.roi_selected_pixel: tuple[int, int] | None = None
+        self._cumsum_cache: np.ndarray | None = None
+        self._cumsum_source: int | None = None
         self._band_timer = QTimer(self)
         self._band_timer.setSingleShot(True)
-        self._band_timer.setInterval(120)
+        self._band_timer.setInterval(16)
         self._band_timer.timeout.connect(self._refresh_band_maps)
         self._build_ui()
         self._connect_signals()
@@ -269,9 +271,24 @@ class MainWindow(QMainWindow):
         self._apply_map(self.total_map, values, info, self.total_colormap, mode)
         self.total_map.set_active_mapping(self.total_mapping)
         self.total_map.set_fwhm_method(self.total_fwhm)
+    def _band_cumsum(self) -> np.ndarray:
+        """Cached running sum so slider moves cost a subtraction, not a rescan."""
+        cube = self._working_cube()
+        source = id(cube)
+        if self._cumsum_source != source:
+            self._cumsum_cache = build_band_cumsum(cube)
+            self._cumsum_source = source
+        return self._cumsum_cache
+
     def _compute_mapping(self, data, mode: str, band):
         if mode not in SLOW_MODES:
-            return compute_mapping(data, mode, band, smooth_window=self.smooth_window)
+            cumsum = None
+            if mode in ('intensity', 'band_ratio'):
+                cube = self._working_cube()
+                if data.spectral_cube is cube:
+                    cumsum = self._band_cumsum()
+            return compute_mapping(data, mode, band, smooth_window=self.smooth_window,
+                                   cumsum=cumsum)
         import time
         dialog = QProgressDialog('Preparing FWHM fit...', 'Cancel', 0, 100, self)
         dialog.setWindowTitle('FWHM mapping')
@@ -344,7 +361,7 @@ class MainWindow(QMainWindow):
             return
         self._show_scalar(self.total_map, self._working_cube().astype(np.float64).sum(axis=2),
                           self.total_colormap, 'Layer not available in this file', 'counts')
-    def _render_roi(self) -> None:
+    def _render_roi(self, refresh_spectrum: bool = True) -> None:
         if self.data is None or len(self.roi_points) != 2:
             self.roi_map.view.clear()
             self.roi_map.title_label.setText('ROI Mapping')
@@ -369,7 +386,8 @@ class MainWindow(QMainWindow):
         self.roi_map.set_active_mapping(self.roi_mapping)
         self.roi_map.set_fwhm_method(self.roi_fwhm)
         self.roi_map.view.set_roi(None)
-        self._render_roi_spectrum(bounds)
+        if refresh_spectrum:
+            self._render_roi_spectrum(bounds)
     def _render_roi_spectrum(self, bounds) -> None:
         cube = self._working_cube()
         sub = crop_cube(cube, bounds).astype(np.float64)
@@ -682,7 +700,7 @@ class MainWindow(QMainWindow):
             elif self.total_view == 'raw' and self.display_combo.currentData() == 'clband':
                 self._render_raw_total()
         if len(self.roi_points) == 2 and is_band_dependent(self.roi_mapping):
-            self._render_roi()
+            self._render_roi(refresh_spectrum=False)
     def _update_metrics(self) -> None:
         if self.data is None:
             return

@@ -84,10 +84,18 @@ def _per_pixel(x: np.ndarray, cube: np.ndarray,
             raise OperationCancelled('Mapping cancelled by user')
     return out
 
+def build_band_cumsum(cube: np.ndarray) -> np.ndarray:
+    """Running sum along the spectral axis so any band sum is a subtraction."""
+    depth = cube.shape[2]
+    zeros = np.zeros(cube.shape[:2] + (1,), dtype=np.float64)
+    return np.concatenate([zeros, np.cumsum(cube.astype(np.float64), axis=2)], axis=2)
+
+
 def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
                     ratio_bands: tuple[tuple[float, float], tuple[float, float]] | None = None,
                     smooth_window: int = 1,
                     progress: Callable[[int, int], bool] | None = None,
+                    cumsum: np.ndarray | None = None,
                     ) -> tuple[np.ndarray, MappingInfo]:
     x = np.asarray(data.wavelengths, dtype=float)
     cube = data.spectral_cube
@@ -98,7 +106,14 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
     if not in_band.any():
         in_band = np.ones_like(x, dtype=bool)
     if mode == 'intensity':
-        values = cube[:, :, in_band].astype(np.float64).sum(axis=2)
+        if cumsum is not None:
+            indices = np.flatnonzero(in_band)
+            if indices.size:
+                values = (cumsum[:, :, indices[-1] + 1] - cumsum[:, :, indices[0]])
+            else:
+                values = np.zeros(cube.shape[:2], dtype=np.float64)
+        else:
+            values = cube[:, :, in_band].astype(np.float64).sum(axis=2)
         return values, MappingInfo('intensity',
                                    f'Band Intensity ({round(low)}-{round(high)} nm)', 'counts')
     if mode == 'integrated_top':
@@ -113,8 +128,14 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
         mask_b = (x >= b0) & (x <= b1)
         if not mask_a.any() or not mask_b.any():
             return np.zeros(cube.shape[:2]), MappingInfo('ratio', 'Band Ratio', 'ratio')
-        sum_a = cube[:, :, mask_a].astype(np.float64).sum(axis=2)
-        sum_b = cube[:, :, mask_b].astype(np.float64).sum(axis=2)
+        if cumsum is not None:
+            ia = np.flatnonzero(mask_a)
+            ib = np.flatnonzero(mask_b)
+            sum_a = (cumsum[:, :, ia[-1] + 1] - cumsum[:, :, ia[0]]) if ia.size else 0.0
+            sum_b = (cumsum[:, :, ib[-1] + 1] - cumsum[:, :, ib[0]]) if ib.size else 0.0
+        else:
+            sum_a = cube[:, :, mask_a].astype(np.float64).sum(axis=2)
+            sum_b = cube[:, :, mask_b].astype(np.float64).sum(axis=2)
         with np.errstate(divide='ignore', invalid='ignore'):
             values = np.where(sum_b > 0, sum_a / sum_b, 0.0)
         return values, MappingInfo('ratio',

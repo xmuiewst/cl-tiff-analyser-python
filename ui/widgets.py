@@ -4,29 +4,37 @@ from PyQt6.QtCore import QPointF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib import colormaps
 from matplotlib.figure import Figure
 from .theme import PLOT_BACKGROUND
 
-def render_scalar(values: np.ndarray, colormap: str = 'gray') -> np.ndarray:
-    from matplotlib import colormaps as mpl_colormaps
-    data = np.asarray(values, dtype=float)
-    finite = data[np.isfinite(data)]
-    if finite.size == 0:
-        return np.zeros(data.shape + (3,), dtype=np.uint8)
-    low = float(finite.min())
-    high = float(finite.max())
-    if high > low:
-        normalised = np.clip((data - low) / (high - low), 0.0, 1.0)
-    else:
-        normalised = np.zeros_like(data)
-    normalised = np.nan_to_num(normalised, nan=0.0)
+_LUT_CACHE: dict[str, np.ndarray] = {}
+
+def _colormap_lut(colormap: str) -> np.ndarray:
+    cached = _LUT_CACHE.get(colormap)
+    if cached is not None:
+        return cached
     key = 'viridis' if colormap == 'parula' else colormap
     try:
-        cmap = mpl_colormaps[key]
+        cmap = colormaps[key]
     except KeyError:
-        cmap = mpl_colormaps['gray']
-    rgba = cmap(normalised)
-    return (rgba[..., :3] * 255.0).astype(np.uint8)
+        cmap = colormaps['gray']
+    lut = (np.asarray(cmap(np.linspace(0.0, 1.0, 256)))[:, :3] * 255.0).astype(np.uint8)
+    _LUT_CACHE[colormap] = lut
+    return lut
+
+def render_scalar(values: np.ndarray, colormap: str = 'gray') -> np.ndarray:
+    data = np.asarray(values, dtype=float)
+    if not np.isfinite(data).all():
+        data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
+    low = float(data.min())
+    high = float(data.max())
+    if high > low:
+        scaled = (data - low) * (255.0 / (high - low))
+    else:
+        scaled = np.zeros_like(data)
+    indices = np.clip(scaled, 0.0, 255.0).astype(np.uint8)
+    return _colormap_lut(colormap)[indices]
 
 def _short(value: float) -> str:
     magnitude = abs(value)
