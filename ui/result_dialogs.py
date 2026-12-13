@@ -103,8 +103,8 @@ class RoiAverageDialog(QDialog):
             'PNG (*.png);;PDF (*.pdf);;TIFF (*.tif)')
         if not path:
             return
-        figure = self.canvas.figure
-        figure.savefig(path, dpi=300, facecolor=figure.get_facecolor())
+        from core.export_preset import save_figure
+        save_figure(self.canvas.figure, path)
 
 class LineScanDialog(QDialog):
     def __init__(self, profile, parent=None):
@@ -173,11 +173,11 @@ class LineScanDialog(QDialog):
         suffix = base.suffix or '.png'
         labels = ('intensity', 'peak_centroid', 'waterfall')
         saved = []
+        from core.export_preset import save_figure
         for canvas, label in zip(self._canvases, labels):
-            figure = canvas.figure
             target = base.with_name(f'{base.stem}_{label}{suffix}')
             try:
-                figure.savefig(target, dpi=300, facecolor=figure.get_facecolor())
+                save_figure(canvas.figure, target)
             except Exception as error:
                 QMessageBox.critical(self, 'Save failed', f'{target.name}: {error}')
                 return

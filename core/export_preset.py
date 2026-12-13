@@ -101,3 +101,55 @@ def resolve_background(preset: dict) -> str:
 
 def resolve_foreground(preset: dict) -> str:
     return '#ffffff' if preset.get('background') == 'dark' else '#1f2a37'
+
+
+def apply_to_figure(figure, preset: dict | None = None) -> str:
+    """Restyle an existing figure so it matches the preset; returns the face colour."""
+    preset = preset or load()
+    background = resolve_background(preset)
+    foreground = resolve_foreground(preset)
+    face = 'none' if background == 'none' else background
+    family = preset.get('font_family') or None
+    weight = 'bold' if preset.get('bold') else 'normal'
+    size = preset.get('font_size', 10)
+    tick_size = max(4, size - 1)
+    figure.set_facecolor(face)
+    for axes in figure.axes:
+        axes.set_facecolor(face)
+        title = axes.get_title()
+        if title:
+            axes.title.set_color(foreground)
+            axes.title.set_fontsize(size + 1)
+            axes.title.set_fontweight(weight)
+            if family:
+                axes.title.set_fontfamily(family)
+        for axis in (axes.xaxis, axes.yaxis):
+            label = axis.label
+            if label.get_text():
+                label.set_color(foreground)
+                label.set_fontsize(size)
+                label.set_fontweight(weight)
+                if family:
+                    label.set_fontfamily(family)
+            for tick in axis.get_ticklabels():
+                tick.set_color(foreground)
+                tick.set_fontsize(tick_size)
+                tick.set_fontweight(weight)
+                if family:
+                    tick.set_fontfamily(family)
+        for spine in axes.spines.values():
+            spine.set_color(foreground)
+        if preset.get('grid'):
+            axes.grid(True, color=foreground, alpha=0.25, linewidth=0.5)
+        else:
+            axes.grid(False)
+        axes.set_axisbelow(True)
+    return face
+
+
+def save_figure(figure, path, preset: dict | None = None) -> None:
+    """Apply the preset and write the figure at its resolution."""
+    preset = preset or load()
+    face = apply_to_figure(figure, preset)
+    figure.savefig(path, dpi=preset.get('dpi', 300), facecolor=face,
+                   bbox_inches='tight', transparent=(face == 'none'))

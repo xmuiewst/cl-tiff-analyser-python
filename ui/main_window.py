@@ -1382,8 +1382,8 @@ class MainWindow(QMainWindow):
         if not path:
             return
         if key == 'image':
-            panel.canvas.figure.savefig(path, dpi=300,
-                                        facecolor=panel.canvas.figure.get_facecolor())
+            from core.export_preset import save_figure
+            save_figure(panel.canvas.figure, path)
         else:
             wavelengths = panel._wavelengths
             intensities = panel._intensities
@@ -1486,5 +1486,6 @@ class MainWindow(QMainWindow):
         if not path:
             return
         figure = self.total_spectrum.canvas.figure
-        figure.savefig(path, dpi=300, facecolor=figure.get_facecolor())
+        from core.export_preset import save_figure
+        save_figure(figure, path)
         self._status(f'Figure saved: {path}')

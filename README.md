@@ -255,7 +255,19 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | Resolution | 72–1200 dpi |
 | Grid lines | 网格开关 |
 
-对话框下半部分是**实时预览**：改任何一项，预览图立刻重绘，所见即导出。设置保存到 `%APPDATA%\ODEMIS-Analyser\settings.json`，之后每次导出 PNG 都按这套参数渲染。
+对话框下半部分是**实时预览**：改任何一项，预览图立刻重绘，所见即导出。设置保存到 `%APPDATA%\ODEMIS-Analyser\settings.json`。
+
+**预设对程序里所有 PNG 导出生效**，不只是地图：
+
+| 导出位置 | 受预设控制 |
+| --- | --- |
+| 地图（Image → PNG）| 是 |
+| 光谱（Image → PNG）| 是 |
+| 线扫结果三张图 | 是 |
+| ROI 平均光谱图 | 是 |
+| 分析报告图 | 是 |
+
+CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 白色背景 + 加粗 + 无网格的组合可以直接贴进论文。
 
@@ -546,7 +558,19 @@ Pixels are honest; a plausible-looking wrong length is not.
 | Resolution | 72–1200 dpi |
 | Grid lines | on or off |
 
-The lower half of the dialog is a **live preview**: change anything and the sample redraws immediately. Settings persist in `%APPDATA%\ODEMIS-Analyser\settings.json` and every later PNG export uses them.
+The lower half of the dialog is a **live preview**: change anything and the sample redraws immediately. Settings persist in `%APPDATA%\ODEMIS-Analyser\settings.json`.
+
+**The preset applies to every PNG the program writes**, not just maps:
+
+| Where | Affected |
+| --- | --- |
+| Map (Image → PNG) | yes |
+| Spectrum (Image → PNG) | yes |
+| Line-scan result, all three figures | yes |
+| ROI average spectrum | yes |
+| Analysis report figure | yes |
+
+CSV and OME-TIFF are untouched - those are data, not figures.
 
 White background with bold text and no grid is ready to drop into a paper.
 
