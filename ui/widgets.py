@@ -364,7 +364,8 @@ class PlotCanvas(FigureCanvasQTAgg):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
     @property
     def axes(self):
-        self._figure.clear()
+        if self._figure.axes:
+            return self._figure.axes[0]
         return self._figure.add_subplot(111)
     def redraw(self, keep_background: bool = False) -> None:
         if not keep_background:

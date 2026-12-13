@@ -71,6 +71,7 @@ class SpectrumPanel(QWidget):
         if self._wavelengths is None or self._intensities is None:
             return
         axes = self.canvas.axes
+        axes.clear()
         if not axes.axison:
             axes.set_axis_on()
         if self._fit_mode:
@@ -82,7 +83,8 @@ class SpectrumPanel(QWidget):
             axes.plot(self._wavelengths, self._intensities, color=plot_accent(),
                       linewidth=1.8, label='Processed' if self._raw is not None else 'Measured')
             axes.set_title(self._caption, color=plot_accent())
-            axes.legend(loc='best', fontsize=8)
+            if self._raw is not None:
+                axes.legend(loc='best', fontsize=8)
         axes.set_xlabel('Wavelength (nm)')
         axes.set_ylabel('Intensity')
         axes.set_xlim(float(self._wavelengths.min()), float(self._wavelengths.max()))
@@ -94,7 +96,6 @@ class SpectrumPanel(QWidget):
                   linewidth=1.8, label='Measured')
         if not fit.valid:
             axes.set_title('Fit failed for this spectrum', color='#ff8a8a')
-            axes.legend(loc='best', fontsize=8)
             return
         axes.plot(self._wavelengths, fit.fitted, '--', color='#dce5ee',
                   linewidth=1.4,

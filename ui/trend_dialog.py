@@ -90,6 +90,7 @@ class TrendDialog(QDialog):
         self._refresh()
     def _refresh(self) -> None:
         axes = self.canvas.axes
+        axes.clear()
         lines: list[str] = [f'Points: {len(self.points)}', '']
         if not self.points:
             axes.set_title('No points yet - set an excitation and press Add current ROI',
