@@ -843,6 +843,7 @@ class MainWindow(QMainWindow):
             view.set_marker(None, None)
             view.set_pending_corner(None, None)
             view.set_scan_line(None)
+            view.set_measures([])
             view.set_pick_mode('off')
         if layer == 'survey' and self.data.survey_map is not None:
             self._show_scalar(self.total_map, self.data.survey_map,
@@ -1066,6 +1067,7 @@ class MainWindow(QMainWindow):
         self._render_point_spectrum()
         self._update_metrics()
     def _ensure_mapping_view(self) -> bool:
+        changed = self.total_view != 'mapping'
         if self.display_combo.currentData() == 'clband' and self.total_view == 'mapping':
             return True
         index = self.display_combo.findData('clband')
@@ -1077,6 +1079,8 @@ class MainWindow(QMainWindow):
         self.total_view = 'mapping'
         self._render_total()
         self.total_map.view.set_pick_mode('pixel')
+        if changed:
+            self._refresh_measures()
         return True
 
     def _start_roi(self) -> None:
@@ -1336,7 +1340,8 @@ class MainWindow(QMainWindow):
                         pixel_size_um=self.data.pixel_size_um,
                         acquisition_date=self.data.acquisition_date,
                         instrument_xml=self.data.instrument_xml,
-                        extra_settings=self.data.extra_settings)
+                        extra_settings=self.data.extra_settings,
+                        geometry=self.data.layer_geometry)
                     note = 'Full acquisition, every layer.'
                 else:
                     masked = np.zeros_like(cube)
@@ -1352,7 +1357,8 @@ class MainWindow(QMainWindow):
                         pixel_size_um=self.data.pixel_size_um,
                         acquisition_date=self.data.acquisition_date,
                         instrument_xml=self.data.instrument_xml,
-                        extra_settings=self.data.extra_settings)
+                        extra_settings=self.data.extra_settings,
+                        geometry=self.data.layer_geometry)
                     note = ('SEM layers complete, spectrum zeroed outside the ROI. '
                             'ODEMIS renders it with the geometry of the source file.')
             except Exception as error:

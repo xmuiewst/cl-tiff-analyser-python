@@ -41,6 +41,7 @@ class OdemisData:
     axis_label: str = 'Wavelength (nm)'
     axis_is_wavelength: bool = True
     pixel_size_um: float = 0.0
+    layer_geometry: dict = field(default_factory=dict)
     acquisition_date: str = ''
     instrument_xml: str = ''
     extra_settings: str = ''
@@ -117,6 +118,39 @@ def parse_channel_wavelengths(xml_text: str) -> np.ndarray:
     if not values:
         return np.array([])
     return np.sort(np.asarray(values, dtype=float))
+
+def parse_layer_geometry(xml_text: str) -> dict:
+    if not xml_text:
+        return {}
+    out = {}
+    for match in re.finditer(
+            r'<Image ID="[^"]+" Name="([^"]*)">(.*?)</Image>',
+            xml_text, re.S):
+        name, body = match.group(1), match.group(2)
+        pixel = re.search(r'PhysicalSizeX="([0-9.eE+\-]+)"', body)
+        plane = re.search(
+            r'PositionX="([0-9.eE+\-]+)"\s+PositionY="([0-9.eE+\-]+)"', body)
+        try:
+            value = float(pixel.group(1)) if pixel else 0.0
+        except ValueError:
+            value = 0.0
+        try:
+            pos_x = float(plane.group(1)) if plane else 0.0
+            pos_y = float(plane.group(2)) if plane else 0.0
+        except ValueError:
+            pos_x = pos_y = 0.0
+        low = name.lower()
+        if 'composited' in low or 'preview' in low:
+            key = 'preview'
+        elif 'survey' in low:
+            key = 'survey'
+        elif 'concurrent' in low:
+            key = 'concurrent'
+        else:
+            key = 'spectrum'
+        out[key] = (value, pos_x, pos_y)
+    return out
+
 
 def parse_physical_size(xml_text: str) -> float:
     if not xml_text:
@@ -275,6 +309,7 @@ def read_odemis_tiff(path: str | Path) -> OdemisData:
         axis_label=axis_label,
         axis_is_wavelength=axis_is_wavelength,
         pixel_size_um=pixel_size,
+        layer_geometry=parse_layer_geometry(description),
         acquisition_date=parse_acquisition_date(description),
         instrument_xml=parse_instrument_block(description),
         extra_settings=parse_extra_settings(description),

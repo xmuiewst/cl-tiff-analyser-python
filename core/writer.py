@@ -124,7 +124,8 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
                        detector_id='Detector:3', binning='1x255', gain=1.0,
                        readout_rate=3e6, exposure_time=None,
                        position_x=0.0, position_y=0.0,
-                       spectrum_offset_x=0.0, spectrum_offset_y=0.0) -> str:
+                       spectrum_offset_x=0.0, spectrum_offset_y=0.0,
+                       geometry=None) -> str:
     preview_rows, preview_cols = preview_shape[0], preview_shape[1]
     survey_rows, survey_cols = survey_shape
     concurrent_rows, concurrent_cols = concurrent_shape
@@ -132,6 +133,20 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
     date = acquisition_date or datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
     instrument = instrument_xml or DEFAULT_INSTRUMENT
     pixel = pixel_size_um if pixel_size_um and pixel_size_um > 0 else 0.02
+    layers = geometry or {}
+    def _layer(key, fallback_pixel, fallback_x, fallback_y):
+        value = layers.get(key)
+        if not value:
+            return fallback_pixel, fallback_x, fallback_y
+        layer_pixel, layer_x, layer_y = value
+        return (layer_pixel if layer_pixel and layer_pixel > 0 else fallback_pixel,
+                layer_x, layer_y)
+    preview_pixel, preview_x, preview_y = _layer('preview', pixel, position_x, position_y)
+    survey_pixel, survey_x, survey_y = _layer('survey', pixel, position_x, position_y)
+    concurrent_pixel, concurrent_x, concurrent_y = _layer(
+        'concurrent', pixel, position_x, position_y)
+    spectrum_pixel, spectrum_x, spectrum_y = _layer(
+        'spectrum', pixel, position_x, position_y)
     head = '<?xml version="1.0" encoding="UTF-8"?>'
     omen = (
         '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2012-06" '
@@ -144,9 +159,9 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
         '<ObjectiveSettings ID="Objective:1" />'
         f'<Pixels DimensionOrder="CXYZT" ID="Pixels:0" SizeX="{preview_cols}" '
         f'SizeY="{preview_rows}" SizeC="3" SizeZ="1" SizeT="1" Type="uint8" '
-        f'PhysicalSizeX="{pixel:.15g}" PhysicalSizeY="{pixel:.15g}">'
+        f'PhysicalSizeX="{preview_pixel:.15g}" PhysicalSizeY="{preview_pixel:.15g}">'
         f'{_simple_channel_block(0, "Composited image preview", 3, detector_id, binning, gain, readout_rate, "RGB")}'
-        f'{_planes_xml(1, position_x, position_y, exposure_time)}'
+        f'{_planes_xml(1, preview_x, preview_y, exposure_time)}'
         '<TiffData FirstC="0" FirstT="0" FirstZ="0" IFD="0" PlaneCount="1"/>'
         '</Pixels></Image>')
     survey_block = (
@@ -155,9 +170,9 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
         '<ObjectiveSettings ID="Objective:2" />'
         f'<Pixels DimensionOrder="XYZTC" ID="Pixels:1" SizeX="{survey_cols}" '
         f'SizeY="{survey_rows}" SizeC="1" SizeZ="1" SizeT="1" Type="uint16" '
-        f'PhysicalSizeX="{pixel:.15g}" PhysicalSizeY="{pixel:.15g}">'
+        f'PhysicalSizeX="{survey_pixel:.15g}" PhysicalSizeY="{survey_pixel:.15g}">'
         f'{_simple_channel_block(1, "Secondary electrons survey", 1, detector_id, binning, gain, readout_rate)}'
-        f'{_planes_xml(1, position_x, position_y, exposure_time)}'
+        f'{_planes_xml(1, survey_x, survey_y, exposure_time)}'
         '<TiffData FirstC="0" FirstT="0" FirstZ="0" IFD="1" PlaneCount="1"/>'
         '</Pixels></Image>')
     concurrent_block = (
@@ -166,9 +181,9 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
         '<ObjectiveSettings ID="Objective:2" />'
         f'<Pixels DimensionOrder="XYZTC" ID="Pixels:2" SizeX="{concurrent_cols}" '
         f'SizeY="{concurrent_rows}" SizeC="1" SizeZ="1" SizeT="1" Type="uint16" '
-        f'PhysicalSizeX="{pixel:.15g}" PhysicalSizeY="{pixel:.15g}">'
+        f'PhysicalSizeX="{concurrent_pixel:.15g}" PhysicalSizeY="{concurrent_pixel:.15g}">'
         f'{_simple_channel_block(2, "Secondary electrons concurrent", 1, detector_id, binning, gain, readout_rate, "", "#ffffffff")}'
-        f'{_planes_xml(1, position_x, position_y, exposure_time)}'
+        f'{_planes_xml(1, concurrent_x, concurrent_y, exposure_time)}'
         '<TiffData FirstC="0" FirstT="0" FirstZ="0" IFD="2" PlaneCount="1"/>'
         '</Pixels></Image>')
     safe_extra = (extra_settings.replace('&', '&amp;').replace('<', '&lt;')
@@ -187,9 +202,9 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
         f'{extra_block}'
         f'<Pixels DimensionOrder="XYZTC" ID="Pixels:3" SizeX="{cols}" SizeY="{rows}" '
         f'SizeC="{bands}" SizeZ="1" SizeT="1" Type="uint16" SignificantBits="16" '
-        f'PhysicalSizeX="{pixel:.15g}" PhysicalSizeY="{pixel:.15g}">'
+        f'PhysicalSizeX="{spectrum_pixel:.15g}" PhysicalSizeY="{spectrum_pixel:.15g}">'
         f'{"".join(channel_parts)}'
-        f'{_planes_xml(bands, position_x + spectrum_offset_x, position_y + spectrum_offset_y, exposure_time)}'
+        f'{_planes_xml(bands, spectrum_x + spectrum_offset_x, spectrum_y + spectrum_offset_y, exposure_time)}'
         f'{_tiffdata_xml(bands, 3)}'
         '</Pixels></Image>')
     return head + omen + instrument + preview_block + survey_block + \
@@ -197,7 +212,7 @@ def build_full_ome_xml(preview_shape, survey_shape, concurrent_shape, cube_shape
 
 def write_full_odemis_tiff(path, cube, wavelengths, survey=None, concurrent=None,
                            preview=None, pixel_size_um=0.02, acquisition_date='',
-                           instrument_xml='', extra_settings='',
+                           instrument_xml='', extra_settings='', geometry=None,
                            row_offset=0, col_offset=0) -> WriteSummary:
     path = Path(path)
     warnings: list[str] = []
@@ -234,7 +249,8 @@ def write_full_odemis_tiff(path, cube, wavelengths, survey=None, concurrent=None
                              position_x=params['position_x'],
                              position_y=params['position_y'],
                              spectrum_offset_x=col_offset * pixel_size_um * 1e-6,
-                             spectrum_offset_y=row_offset * pixel_size_um * 1e-6)
+                             spectrum_offset_y=row_offset * pixel_size_um * 1e-6,
+                             geometry=geometry)
     res = 1e4 / pixel_size_um if pixel_size_um and pixel_size_um > 0 else 1e4 / 0.02
     with tifffile.TiffWriter(path) as tif:
         tif.write(rgb, photometric='rgb', description=xml,
