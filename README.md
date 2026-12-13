@@ -223,11 +223,13 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 线扫第一点 | 青色圆圈标出；主图与 ROI 图同步显示（ROI 图上取点自动换算成全图坐标）|
 | 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；Save figure 一次导出这三张图 |
 | ROI 平均 | 弹出结果窗口：均值曲线 + min-max 带 + 多峰拟合标注 |
-| 测量 | 在主图上**按住拖动**即可量一段距离 |
+| 测量 | 在主图**或 ROI 图**上按住拖动即可量一段距离 |
 
 **快捷栏**（菜单栏下方）：`Select pixel` / `Select ROI` / `Line scan` / `Measure`。测量也可从右侧 Measurement 分组的 Measure 按钮启动。
 
 **标尺支持多个并存**：每次拖动生成一条，颜色自动轮换（青、黄、红、蓝、紫），中点标注距离。右侧 Measurement 分组列出所有标尺，每项右侧有 `x` 可单独删除，底部 `Clear all` 一次清空。
+
+两张地图都能量。在 ROI 图上拖时，坐标会自动换算成全图坐标存下来，所以同一条标尺在主图上显示的是全图位置，在 ROI 图上显示的是局部位置——只有整条落在 ROI 范围内的标尺才会出现在 ROI 图上。
 
 按像素尺寸换算：`距离 = √(dRow² + dCol²) × 像素尺寸`。6 kV 数据（0.02 µm/px）下 30 像素 = 600 nm。
 
@@ -539,11 +541,13 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 | First line-scan point | Cyan circle, shown on both maps (ROI picks are converted to full coordinates) |
 | Second line-scan point | Both maps draw the path, then a result window opens: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
 | ROI average | Result window: mean curve, min-max band, multi-peak fit annotations |
-| Measure | **Drag** on the main map to measure a span |
+| Measure | **Drag** on the main map or the ROI map to measure a span |
 
 **Toolbar** (under the menu bar): `Select pixel` / `Select ROI` / `Line scan` / `Measure`. Measuring also starts from the Measure button in the Measurement group.
 
 **Rulers stack.** Each drag adds one, cycling through cyan, yellow, red, blue and purple, with the length printed at its midpoint. The Measurement group lists them all; the `x` on each row deletes that ruler, `Clear all` empties the list.
+
+Both maps can be measured. A drag on the ROI map converts its local coordinates to full-image ones before storing, so the same ruler sits at its full-image position on the main map and at its local position on the ROI map - and only rulers lying entirely inside the ROI are drawn there.
 
 Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 6 kV data (0.02 µm/px) 30 pixels read 600 nm.
 
