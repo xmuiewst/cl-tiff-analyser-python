@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import theme
 from ui.main_window import MainWindow
 
-APP_VERSION = '2.2'
+APP_VERSION = '2.3'
 
 CHECKS: list = []
 
@@ -148,6 +148,8 @@ _last_scheme = {'value': None}
 
 
 def _on_scheme_change(window) -> None:
+    if not window.isVisible():
+        return
     if theme.saved_theme() != theme.THEME_FOLLOW:
         return
     scheme = theme.system_scheme()
@@ -181,6 +183,8 @@ def _check_updates(window) -> None:
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
     def poll():
+        if not window.isVisible():
+            return
         if thread.is_alive():
             QTimer.singleShot(400, poll)
             return
@@ -190,6 +194,8 @@ def _check_updates(window) -> None:
         dialog = UpdateDialog(found[0], APP_VERSION, window)
         dialog.exec()
         if dialog.updated:
+            window.prepare_for_update()
+            window.close()
             QApplication.instance().quit()
     QTimer.singleShot(400, poll)
 

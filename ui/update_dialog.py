@@ -114,6 +114,8 @@ class UpdateDialog(QDialog):
         thread.start()
 
         def poll():
+            if not self.isVisible():
+                return
             if thread.is_alive():
                 QTimer.singleShot(200, poll)
                 return

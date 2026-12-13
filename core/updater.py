@@ -119,6 +119,12 @@ def download(url: str, dest: Path, progress=None, timeout: float = 60.0) -> Path
                 done += len(chunk)
                 if progress is not None:
                     progress(done, total)
+    if total and done != total:
+        dest.unlink(missing_ok=True)
+        raise RuntimeError(f'incomplete download: got {done} of {total} bytes')
+    if done < 1024 * 1024:
+        dest.unlink(missing_ok=True)
+        raise RuntimeError(f'download too small: {done} bytes')
     return dest
 
 
@@ -151,8 +157,20 @@ def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path
     return script
 
 
+def _looks_like_installer(path: Path) -> bool:
+    try:
+        with open(path, 'rb') as handle:
+            head = handle.read(2)
+        return head == b'MZ'
+    except Exception:
+        return False
+
+
 def apply_update(setup_path: Path, app_dir: Path | None = None,
                  exe_name: str | None = None) -> None:
+    if not _looks_like_installer(Path(setup_path)):
+        raise RuntimeError(
+            'the downloaded file is not a Windows installer; refusing to run it')
     exe = Path(sys.executable)
     target_dir = Path(app_dir) if app_dir else exe.parent
     target_exe = exe_name or exe.name

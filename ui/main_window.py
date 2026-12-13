@@ -546,6 +546,19 @@ class MainWindow(QMainWindow):
         self.analysis_button.clicked.connect(self._run_analysis)
         self.export_button.clicked.connect(self._run_export)
 
+    def closeEvent(self, event):
+        for timer in (self._band_timer, getattr(self, '_scheme_timer', None)):
+            if timer is not None:
+                timer.stop()
+                timer.timeout.disconnect()
+        super().closeEvent(event)
+
+    def prepare_for_update(self) -> None:
+        for timer in (self._band_timer, getattr(self, '_scheme_timer', None)):
+            if timer is not None:
+                timer.stop()
+        self.setEnabled(False)
+
     def _status(self, text: str) -> None:
         self.status_label.setText(text)
     def _band(self) -> tuple[float, float]:
