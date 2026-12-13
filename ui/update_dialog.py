@@ -98,24 +98,32 @@ class UpdateDialog(QDialog):
         self.progress.setVisible(True)
         self.status.setText('Downloading...')
 
-        target = Path(tempfile.gettempdir()) / 'ODEMIS-Analyser-portable.zip'
+        target = Path(tempfile.gettempdir()) / (url.rsplit('/', 1)[-1]
+                                                 or 'odemis_setup.exe')
 
         def worker():
             try:
                 if target.exists():
                     target.unlink()
-                updater.download(url, target, self._on_progress)
+                updater.download(url, target, self._record_progress)
                 self._result = target
             except Exception as error:
                 self._result = error
 
         self._result = None
+        self._progress_state = (0, 0)
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
 
         def poll():
             if not self.isVisible():
                 return
+            done, total = self._progress_state
+            if total > 0:
+                self.progress.setMaximum(total)
+                self.progress.setValue(done)
+                self.status.setText(
+                    f'{done / 1048576:.1f} / {total / 1048576:.1f} MB')
             if thread.is_alive():
                 QTimer.singleShot(200, poll)
                 return
@@ -128,11 +136,8 @@ class UpdateDialog(QDialog):
 
         QTimer.singleShot(200, poll)
 
-    def _on_progress(self, done: int, total: int) -> None:
-        if total > 0:
-            self.progress.setMaximum(total)
-            self.progress.setValue(done)
-            self.status.setText(f'{done / 1024 / 1024:.1f} / {total / 1024 / 1024:.1f} MB')
+    def _record_progress(self, done: int, total: int) -> None:
+        self._progress_state = (done, total)
 
     def _install(self, archive: Path) -> None:
         self.status.setText('Installing, the application will restart...')
