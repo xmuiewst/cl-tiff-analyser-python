@@ -333,13 +333,28 @@ class MainWindow(QMainWindow):
         return 'gray'
     def _render_raw_total(self) -> None:
         layer = self.display_combo.currentData()
+        view = self.total_map.view
         if layer == 'clband':
+            view.set_pick_mode('pixel')
+            if len(self.roi_points) == 2:
+                cube = self._working_cube()
+                bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
+                                      cube.shape[0], cube.shape[1])
+                view.set_roi(bounds if bounds.valid else None)
+            else:
+                view.set_roi(None)
             values = self._working_cube().astype(np.float64).sum(axis=2)
             low, high = self._band()
             caption = f'Band Intensity ({round(low)}-{round(high)} nm)'
             self._show_scalar(self.total_map, values, self.total_colormap,
                               caption, 'counts')
             return
+        if layer in ('survey', 'concurrent', 'composited'):
+            view.set_roi(None)
+            view.set_marker(None, None)
+            view.set_pending_corner(None, None)
+            view.set_scan_line(None)
+            view.set_pick_mode('off')
         if layer == 'survey' and self.data.survey_map is not None:
             self._show_scalar(self.total_map, self.data.survey_map,
                               self._sem_colormap(),
@@ -546,6 +561,20 @@ class MainWindow(QMainWindow):
         self.selected_pixel = (row, col)
         self._render_point_spectrum()
         self._update_metrics()
+    def _ensure_mapping_view(self) -> bool:
+        if self.display_combo.currentData() == 'clband' and self.total_view == 'mapping':
+            return True
+        index = self.display_combo.findData('clband')
+        if index < 0:
+            return False
+        self.display_combo.blockSignals(True)
+        self.display_combo.setCurrentIndex(index)
+        self.display_combo.blockSignals(False)
+        self.total_view = 'mapping'
+        self._render_total()
+        self.total_map.view.set_pick_mode('pixel')
+        return True
+
     def _start_roi(self) -> None:
         if self.data is None:
             QMessageBox.information(self, 'No data', 'Import a TIFF file first.')
@@ -554,6 +583,7 @@ class MainWindow(QMainWindow):
             self.total_view = 'mapping'
             self._render_total()
         self.roi_points = []
+        self._ensure_mapping_view()
         self.picking_mode = 'roi'
         self.total_map.view.set_pick_mode('roi')
         self.total_map.view.set_roi(None)
@@ -867,6 +897,7 @@ class MainWindow(QMainWindow):
             if self.data is None:
                 QMessageBox.information(self, 'No data', 'Import a TIFF file first.')
                 return
+            self._ensure_mapping_view()
             self.picking_mode = 'linescan'
             self.line_scan_points = []
             self.total_map.view.set_scan_line(None)

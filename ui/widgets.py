@@ -241,6 +241,8 @@ class ImageView(QWidget):
         rows, cols = self._shape
         if not (1 <= row <= rows and 1 <= col <= cols):
             return
+        if self._pick_mode == 'off':
+            return
         if self._pick_mode == 'roi':
             self.roiCornerPicked.emit(row, col)
         elif self._pick_mode == 'linescan':
