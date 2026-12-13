@@ -32,7 +32,9 @@
 
 ![界面预览](docs/screenshot.png)
 
-*主图显示 Peak Wavelength（可见光真彩），ROI 图显示 FWHM，右上光谱处于拟合模式*
+*顶部是 File / View / Image Preset / Help 四个菜单和快捷栏；主图显示 Peak Wavelength（可见光真彩），带黄色 ROI 框和两条已量好的标尺（709.4 nm、300.0 nm）；右侧依次是显示选项、颜色轴、映射、测量、分析五组控制*
+
+*English: the File / View / Image Preset / Help menus and the toolbar; the main map shows Peak Wavelength with an ROI box and two rulers (709.4 nm, 300.0 nm); the right column holds display, colour axis, mapping, measurement and analysis.*
 
 [中文文档](#中文文档) · [English](#english)
 
@@ -719,6 +721,11 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 | Follow system | tracks the Windows dark/light setting and updates live |
 
 The choice is stored in `%APPDATA%\ODEMIS-Analyser\settings.json` and reused next launch. Widgets, plot backgrounds and tick colours all change together.
+
+![Light theme](docs/screenshot-light.png)
+
+*The same window under the Light theme*
+
 ### Parameter reference
 
 Every control in the interface and what it actually changes.
