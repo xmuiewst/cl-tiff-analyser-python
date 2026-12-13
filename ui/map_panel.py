@@ -29,6 +29,7 @@ class MapPanel(QWidget):
     roiCornerPicked = pyqtSignal(int, int)
     def __init__(self, title: str, show_import: bool = False, parent=None):
         super().__init__(parent)
+        self.export_payload: dict | None = None
         self._buttons: dict[str, QPushButton] = {}
         root = QVBoxLayout(self)
         root.setContentsMargins(4, 4, 4, 4)

@@ -281,7 +281,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 选项 | 产物 |
 | --- | --- |
 | `-- Export --` | 占位项，执行后自动回到这里 |
-| `Image or data...` | PNG / MAT / CSV 等 |
+| `Image or data...` | PNG（带标题、µm 坐标轴和色标条，300 dpi）/ MAT / CSV 等 |
 | `ODEMIS OME-TIFF...` | **完整四图像，ODEMIS 可打开** |
 | `Cropped TIFF...` | 仅 ROI 的裁剪立方体，轻量 |
 
@@ -578,7 +578,7 @@ Right column `Analysis` -> `Trend / fit panel` -> `Open`.
 | Option | Output |
 | --- | --- |
 | `-- Export --` | Placeholder, restored after each action |
-| `Image or data...` | PNG / MAT / CSV |
+| `Image or data...` | PNG (title, µm axes and colour bar, 300 dpi) / MAT / CSV |
 | `ODEMIS OME-TIFF...` | **Full four-image layout that ODEMIS can open** |
 | `Cropped TIFF...` | ROI cube only, lightweight |
 

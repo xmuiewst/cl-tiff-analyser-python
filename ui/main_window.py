@@ -516,6 +516,8 @@ class MainWindow(QMainWindow):
                             f"{counts['ir']} IR px")
             panel.set_caption(caption)
             self._sync_panel_colormap(panel, 'visible')
+            panel.export_payload = {'values': rgb, 'colormap': 'visible',
+                                    'caption': caption, 'units': ''}
             return
         resolved = colormap
         if colormap == 'visible':
@@ -539,6 +541,8 @@ class MainWindow(QMainWindow):
         panel.view.set_image(values, colormap)
         panel.set_caption(caption)
         self._sync_panel_colormap(panel, colormap)
+        panel.export_payload = {'values': values, 'colormap': colormap,
+                                'caption': caption, 'units': units}
 
     def _set_mapping(self, which: str, key: str) -> None:
         if self.data is None:
@@ -903,9 +907,55 @@ class MainWindow(QMainWindow):
             'PNG (*.png);;TIFF (*.tif);;PDF (*.pdf)')
         if not path:
             return
-        if panel.view._pixmap is not None:
-            panel.view._pixmap.save(path)
-            self._status(f'Image saved: {path}')
+        payload = getattr(panel, 'export_payload', None)
+        if payload is None:
+            if panel.view._pixmap is not None:
+                panel.view._pixmap.save(path)
+                self._status(f'Image saved: {path}')
+            return
+        try:
+            self._render_map_figure(payload, path)
+        except Exception as error:
+            QMessageBox.critical(self, 'Export failed', str(error))
+            return
+        self._status(f'Image saved: {path}')
+    def _render_map_figure(self, payload: dict, path: str) -> None:
+        import matplotlib
+        matplotlib.use('Agg')
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+        values = np.asarray(payload['values'])
+        caption = payload.get('caption') or ''
+        units = payload.get('units') or ''
+        colormap = payload.get('colormap') or 'viridis'
+        pixel = self.data.pixel_size_um if self.data else 0.0
+        fig = Figure(figsize=(6.6, 5.8), dpi=300)
+        FigureCanvasAgg(fig)
+        ax = fig.add_subplot(111)
+        if values.ndim == 3 and values.shape[2] == 3:
+            rows, cols = values.shape[:2]
+            extent = [0, cols * pixel, rows * pixel, 0]
+            ax.imshow(np.clip(values, 0, 255).astype(np.uint8), extent=extent)
+        else:
+            rows, cols = values.shape[:2]
+            extent = [0, cols * pixel, rows * pixel, 0]
+            cmap_name = 'viridis' if colormap == 'parula' else colormap
+            try:
+                from matplotlib import colormaps
+                cmap = colormaps[cmap_name]
+            except KeyError:
+                cmap = colormaps['viridis']
+            image = ax.imshow(values, cmap=cmap, extent=extent,
+                              interpolation='nearest')
+            bar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.03)
+            bar.set_label(units or 'Intensity')
+        ax.set_xlabel('x (\u00b5m)')
+        ax.set_ylabel('y (\u00b5m)')
+        ax.set_title(caption or 'Mapping', fontsize=10)
+        ax.tick_params(labelsize=8)
+        fig.tight_layout()
+        fig.savefig(path, dpi=300, facecolor=fig.get_facecolor(),
+                    bbox_inches='tight')
     def _export_spectrum(self, which: str, key: str) -> None:
         if self.data is None:
             return
