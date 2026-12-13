@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
+*.spec
 build/
 dist/
 .venv/
@@ -11,7 +12,8 @@ env/
 *.tif
 *.tiff
 *.png
+!docs/*.png
+!assets/*.png
 *.pdf
-!gui-preview.png
 .DS_Store
 Thumbs.db
