@@ -3,6 +3,22 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+SCALE_BAR_DEFAULTS = {
+    'enabled': False,
+    'length_nm': 500,
+    'position': 'br',
+    'color': '#ffffff',
+    'line_width': 2.0,
+    'font_size': 10,
+}
+
+SCALE_POSITIONS = (
+    ('tl', 'Top left'),
+    ('tr', 'Top right'),
+    ('bl', 'Bottom left'),
+    ('br', 'Bottom right'),
+)
+
 DEFAULTS = {
     'background': 'dark',
     'font_family': '',
@@ -11,6 +27,7 @@ DEFAULTS = {
     'dpi': 300,
     'grid': True,
     'transparent': False,
+    'scale_bar': dict(SCALE_BAR_DEFAULTS),
 }
 
 BACKGROUNDS = (
@@ -26,6 +43,38 @@ def settings_path() -> Path:
     return Path(base) / 'ODEMIS-Analyser' / 'settings.json'
 
 
+def _merge_scale_bar(raw) -> dict:
+    merged = dict(SCALE_BAR_DEFAULTS)
+    if isinstance(raw, dict):
+        merged.update({k: v for k, v in raw.items() if k in SCALE_BAR_DEFAULTS})
+    positions = [key for key, _ in SCALE_POSITIONS]
+    if merged['position'] not in positions:
+        merged['position'] = SCALE_BAR_DEFAULTS['position']
+    try:
+        merged['length_nm'] = max(1.0, float(merged['length_nm']))
+    except (TypeError, ValueError):
+        merged['length_nm'] = SCALE_BAR_DEFAULTS['length_nm']
+    try:
+        merged['line_width'] = max(0.5, min(20.0, float(merged['line_width'])))
+    except (TypeError, ValueError):
+        merged['line_width'] = SCALE_BAR_DEFAULTS['line_width']
+    try:
+        merged['font_size'] = max(4, min(48, int(merged['font_size'])))
+    except (TypeError, ValueError):
+        merged['font_size'] = SCALE_BAR_DEFAULTS['font_size']
+    merged['enabled'] = bool(merged['enabled'])
+    merged['color'] = str(merged.get('color') or SCALE_BAR_DEFAULTS['color'])
+    return merged
+
+
+def scale_bar_color(preset: dict) -> str:
+    bar = preset.get('scale_bar') or {}
+    color = bar.get('color')
+    if color and color != SCALE_BAR_DEFAULTS['color']:
+        return color
+    return resolve_foreground(preset)
+
+
 def load() -> dict:
     try:
         data = json.loads(settings_path().read_text(encoding='utf-8'))
@@ -35,7 +84,9 @@ def load() -> dict:
     if not isinstance(preset, dict):
         return dict(DEFAULTS)
     merged = dict(DEFAULTS)
-    merged.update({k: v for k, v in preset.items() if k in DEFAULTS})
+    merged.update({k: v for k, v in preset.items()
+                   if k in DEFAULTS and k != 'scale_bar'})
+    merged['scale_bar'] = _merge_scale_bar(preset.get('scale_bar'))
     return merged
 
 
@@ -76,7 +127,9 @@ def from_file(path) -> dict:
     if kind and kind != 'odemis-tiff-analyser/image-preset':
         raise ValueError(f'unexpected preset kind: {kind}')
     merged = dict(DEFAULTS)
-    merged.update({k: v for k, v in raw.items() if k in DEFAULTS})
+    merged.update({k: v for k, v in raw.items()
+                   if k in DEFAULTS and k != 'scale_bar'})
+    merged['scale_bar'] = _merge_scale_bar(raw.get('scale_bar'))
     merged['background'] = merged['background'] if merged['background'] in \
         [key for key, _ in BACKGROUNDS] else DEFAULTS['background']
     try:
@@ -101,6 +154,44 @@ def resolve_background(preset: dict) -> str:
 
 def resolve_foreground(preset: dict) -> str:
     return '#ffffff' if preset.get('background') == 'dark' else '#1f2a37'
+
+
+def draw_scale_bar(axes, preset: dict, width_um: float) -> None:
+    """Draw a labelled bar of the requested length, sized by the image width."""
+    bar = preset.get('scale_bar') or {}
+    if not bar.get('enabled'):
+        return
+    if not (width_um and width_um > 0):
+        return
+    length_nm = float(bar.get('length_nm', 500))
+    length_um = length_nm / 1000.0
+    fraction = length_um / width_um
+    if fraction <= 0 or fraction >= 0.85:
+        return
+    color = bar.get('color', '#ffffff')
+    weight = 2.5 if preset.get('bold') else 1.5
+    position = bar.get('position', 'br')
+    margin = 0.06
+    y_fraction = 1.0 - margin if position in ('tl', 'tr') else margin
+    x_start = (1.0 - margin - fraction) if position in ('tr', 'br') else margin
+    x_end = x_start + fraction
+    axes.plot([x_start, x_end], [y_fraction, y_fraction],
+              transform=axes.transAxes, color=color,
+              linewidth=float(bar.get('line_width', 2.0)),
+              solid_capstyle='butt', clip_on=False, zorder=20)
+    label = f'{length_nm:g} nm'
+    if position in ('tl', 'tr'):
+        label_y = y_fraction - 0.055
+        vertical = 'top'
+    else:
+        label_y = y_fraction + 0.045
+        vertical = 'bottom'
+    axes.text((x_start + x_end) / 2, label_y, label,
+              transform=axes.transAxes, color=color,
+              fontsize=int(bar.get('font_size', 10)),
+              fontweight='bold' if preset.get('bold') else 'normal',
+              fontfamily=(preset.get('font_family') or None),
+              ha='center', va=vertical, clip_on=False, zorder=20)
 
 
 def apply_to_figure(figure, preset: dict | None = None) -> str:

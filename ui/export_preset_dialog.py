@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import numpy as np
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-                             QDoubleSpinBox, QFormLayout, QSpinBox, QVBoxLayout,
-                             QWidget)
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
+                             QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+                             QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from core import export_preset
 from .widgets import PlotCanvas
+
+
+SAMPLE_WIDTH_NM = 1500.0
 
 
 def _sample_values() -> np.ndarray:
@@ -41,9 +45,16 @@ class ExportPresetDialog(QDialog):
         form.addRow('', self.transparent_check)
 
         self.font_combo = QComboBox()
+        self.font_combo.setEditable(True)
+        self.font_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.font_combo.addItem('Default (app font)', '')
         for family in export_preset.available_fonts():
             self.font_combo.addItem(family, family)
+        self.font_combo.lineEdit().setPlaceholderText('type to search...')
+        completer = self.font_combo.completer()
+        if completer is not None:
+            completer.setFilterMode(Qt.MatchFlag.MatchContains)
+            completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         form.addRow('Font', self.font_combo)
 
         self.size_spin = QSpinBox()
@@ -62,6 +73,37 @@ class ExportPresetDialog(QDialog):
 
         self.grid_check = QCheckBox('Grid lines')
         form.addRow('', self.grid_check)
+
+        self.scale_check = QCheckBox('Scale bar')
+        form.addRow('', self.scale_check)
+
+        self.scale_length_spin = QSpinBox()
+        self.scale_length_spin.setRange(1, 100000)
+        self.scale_length_spin.setSingleStep(50)
+        self.scale_length_spin.setSuffix(' nm')
+        form.addRow('Bar length', self.scale_length_spin)
+
+        self.scale_position_combo = QComboBox()
+        for key, label in export_preset.SCALE_POSITIONS:
+            self.scale_position_combo.addItem(label, key)
+        form.addRow('Bar position', self.scale_position_combo)
+
+        self.scale_colour_button = QPushButton('Bar colour')
+        self.scale_colour_button.clicked.connect(self._pick_scale_colour)
+        form.addRow('', self.scale_colour_button)
+        self._scale_colour = ''
+
+        self.scale_width_spin = QDoubleSpinBox()
+        self.scale_width_spin.setRange(0.5, 20.0)
+        self.scale_width_spin.setSingleStep(0.5)
+        self.scale_width_spin.setDecimals(1)
+        self.scale_width_spin.setSuffix(' pt')
+        form.addRow('Bar thickness', self.scale_width_spin)
+
+        self.scale_font_spin = QSpinBox()
+        self.scale_font_spin.setRange(4, 48)
+        self.scale_font_spin.setSuffix(' pt')
+        form.addRow('Bar label size', self.scale_font_spin)
 
         root.addWidget(form_host)
 
@@ -90,6 +132,11 @@ class ExportPresetDialog(QDialog):
         self.grid_check.toggled.connect(self._refresh_preview)
         self.size_spin.valueChanged.connect(self._refresh_preview)
         self.dpi_spin.valueChanged.connect(self._refresh_preview)
+        self.scale_check.toggled.connect(self._refresh_preview)
+        self.scale_length_spin.valueChanged.connect(self._refresh_preview)
+        self.scale_position_combo.currentIndexChanged.connect(self._refresh_preview)
+        self.scale_width_spin.valueChanged.connect(self._refresh_preview)
+        self.scale_font_spin.valueChanged.connect(self._refresh_preview)
         self._refresh_preview()
 
     def _load(self, preset: dict) -> None:
@@ -103,6 +150,32 @@ class ExportPresetDialog(QDialog):
         self.bold_check.setChecked(bool(preset.get('bold')))
         self.dpi_spin.setValue(int(preset.get('dpi', 300)))
         self.grid_check.setChecked(bool(preset.get('grid', True)))
+        bar = preset.get('scale_bar') or {}
+        self.scale_check.setChecked(bool(bar.get('enabled')))
+        try:
+            self.scale_length_spin.setValue(int(float(bar.get('length_nm', 500))))
+        except (TypeError, ValueError):
+            self.scale_length_spin.setValue(500)
+        index = self.scale_position_combo.findData(bar.get('position', 'br'))
+        self.scale_position_combo.setCurrentIndex(max(0, index))
+        self._scale_colour = str(bar.get('color') or '')
+        self._update_scale_colour_button()
+        self.scale_width_spin.setValue(float(bar.get('line_width', 2.0)))
+        self.scale_font_spin.setValue(int(bar.get('font_size', 10)))
+
+    def _update_scale_colour_button(self) -> None:
+        if self._scale_colour:
+            self.scale_colour_button.setText(f'Bar colour  {self._scale_colour}')
+        else:
+            self.scale_colour_button.setText('Bar colour  (follows text)')
+
+    def _pick_scale_colour(self) -> None:
+        initial = self._scale_colour or '#ffffff'
+        chosen = QColorDialog.getColor(QColor(initial), self, 'Scale bar colour')
+        if chosen.isValid():
+            self._scale_colour = chosen.name()
+            self._update_scale_colour_button()
+            self._refresh_preview()
 
     def _reset(self) -> None:
         self._load(export_preset.DEFAULTS)
@@ -148,6 +221,14 @@ class ExportPresetDialog(QDialog):
             'bold': self.bold_check.isChecked(),
             'dpi': self.dpi_spin.value(),
             'grid': self.grid_check.isChecked(),
+            'scale_bar': {
+                'enabled': self.scale_check.isChecked(),
+                'length_nm': float(self.scale_length_spin.value()),
+                'position': self.scale_position_combo.currentData(),
+                'color': self._scale_colour,
+                'line_width': float(self.scale_width_spin.value()),
+                'font_size': self.scale_font_spin.value(),
+            },
         }
 
     def _refresh_preview(self) -> None:
@@ -192,4 +273,8 @@ class ExportPresetDialog(QDialog):
         else:
             axes.grid(False)
         axes.set_axisbelow(True)
+        bar_preset = dict(preset)
+        bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
+                                       color=export_preset.scale_bar_color(preset))
+        export_preset.draw_scale_bar(axes, bar_preset, SAMPLE_WIDTH_NM / 1000.0)
         self.preview.redraw(keep_background=True)

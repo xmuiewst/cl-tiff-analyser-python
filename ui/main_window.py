@@ -1367,6 +1367,10 @@ class MainWindow(QMainWindow):
         else:
             ax.grid(False)
         ax.set_axisbelow(True)
+        bar_preset = dict(preset)
+        bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
+                                       color=export_preset.scale_bar_color(preset))
+        export_preset.draw_scale_bar(ax, bar_preset, extent[1] - extent[0])
         fig.tight_layout()
         fig.savefig(path, dpi=dpi, facecolor=face, bbox_inches='tight',
                     transparent=(background == 'none'))

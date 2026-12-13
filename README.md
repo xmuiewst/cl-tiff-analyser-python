@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="assets/icon-256.png" width="96" alt="ODEMIS TIFF Analyser">
 </p>
 
@@ -249,11 +249,24 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 项 | 可选 |
 | --- | --- |
 | Background | Dark / Light / White，另有 Transparent 开关 |
-| Font | 读取系统全部字体（本机 200+ 种），留空则用程序默认 |
+| Font | 读取系统全部字体（本机 207 种）；下拉可直接输入搜索，按包含匹配、不区分大小写；留空则用程序默认 |
 | Font size | 4–48 pt |
 | Bold text | 加粗开关 |
 | Resolution | 72–1200 dpi |
 | Grid lines | 网格开关 |
+| Scale bar | 比例尺开关，及下列五项 |
+
+**比例尺**按 TIF 的真实物理尺寸绘制，不是装饰：填 `200 nm`，程序就用 `PhysicalSizeX` 换算出它在图上该有多长。
+
+| 项 | 作用 |
+| --- | --- |
+| Bar length | 标称长度（nm），导出时按图像实际宽度换算 |
+| Bar position | 左上 / 右上 / 左下 / 右下 |
+| Bar colour | 线段和标签颜色；留空则跟随文字色（深底白、浅底黑）|
+| Bar thickness | 线宽 0.5–20 pt |
+| Bar label size | 标签字号 4–48 pt |
+
+顶部两个位置会把标签放在线的下方，避免与标题重叠。如果填的长度超过图像宽度的 85%，该比例尺不会绘制——那个尺寸在图里已经失去意义了。
 
 对话框下半部分是**实时预览**：改任何一项，预览图立刻重绘，所见即导出。设置保存到 `%APPDATA%\ODEMIS-Analyser\settings.json`。
 
@@ -552,11 +565,24 @@ Pixels are honest; a plausible-looking wrong length is not.
 | Setting | Choices |
 | --- | --- |
 | Background | Dark / Light / White, plus a Transparent switch |
-| Font | every family installed on the machine (200+ here); leave on default to inherit |
+| Font | every installed family (207 here); the box is editable and filters by substring, case-insensitive; leave on default to inherit |
 | Font size | 4–48 pt |
 | Bold text | on or off |
 | Resolution | 72–1200 dpi |
 | Grid lines | on or off |
+| Scale bar | on, plus the five settings below |
+
+**The scale bar is drawn from the file's real pixel size**, not decorative: enter `200 nm` and it converts through `PhysicalSizeX` to the right on-image length.
+
+| Setting | Effect |
+| --- | --- |
+| Bar length | nominal length in nm, converted at export |
+| Bar position | top left / top right / bottom left / bottom right |
+| Bar colour | line and label colour; empty follows the text colour |
+| Bar thickness | 0.5–20 pt |
+| Bar label size | 4–48 pt |
+
+The two top positions put the label below the line so it cannot collide with the title. A length wider than 85% of the image is skipped - at that point it says nothing.
 
 The lower half of the dialog is a **live preview**: change anything and the sample redraws immediately. Settings persist in `%APPDATA%\ODEMIS-Analyser\settings.json`.
 
