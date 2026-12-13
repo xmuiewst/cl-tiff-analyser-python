@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -9,10 +10,22 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-                             QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar,
+                             QHBoxLayout, QLabel, QProgressBar, QTextBrowser,
                              QVBoxLayout)
 
 from core import updater
+
+
+def _clean_notes(text: str) -> str:
+    """Drop the HTML GitHub renders but a QTextBrowser does not."""
+    text = re.sub(r'<p[^>]*>', '', text)
+    text = re.sub(r'</p>', chr(10) * 2, text)
+    text = re.sub(r'<br\s*/?>', chr(10), text)
+    text = re.sub(r'<[^>]+>', '', text)
+    text = re.sub(r'\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)', '', text)
+    text = re.sub(r'!\[[^\]]*\]\([^)]*\)', '', text)
+    text = re.sub(r'\n{3,}', chr(10) * 2, text)
+    return text.strip()
 
 
 class UpdateDialog(QDialog):
@@ -33,9 +46,9 @@ class UpdateDialog(QDialog):
         subtitle.setObjectName('statusHint')
         root.addWidget(subtitle)
 
-        notes = QPlainTextEdit()
-        notes.setReadOnly(True)
-        notes.setPlainText(info.get('notes') or 'No release notes provided.')
+        notes = QTextBrowser()
+        notes.setOpenExternalLinks(True)
+        notes.setMarkdown(_clean_notes(info.get('notes') or 'No release notes provided.'))
         root.addWidget(notes, 1)
 
         skip_row = QHBoxLayout()
@@ -75,7 +88,7 @@ class UpdateDialog(QDialog):
     def _start_update(self) -> None:
         url = self._info.get('asset')
         if not url:
-            self.status.setText('This release has no portable archive to download.')
+            self.status.setText('This release has no installer attached.')
             return
         if not updater.is_frozen():
             self.status.setText('Running from source; use git pull instead.')
@@ -125,9 +138,7 @@ class UpdateDialog(QDialog):
 
     def _do_install(self, archive: Path) -> None:
         try:
-            exe = Path(sys.executable)
-            app_dir = exe.parent
-            updater.apply_update(archive, app_dir, exe.name)
+            updater.apply_update(archive)
             self.updated = True
         except Exception as error:
             self.status.setText(f'Could not start the updater: {error}')

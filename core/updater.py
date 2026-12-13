@@ -14,7 +14,7 @@ from pathlib import Path
 REPOSITORY = 'xmuiewst/odemis-tiff-analyser-install'
 RELEASES_API = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
 RELEASES_PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
-ASSET_NAME = 'ODEMIS-Analyser-portable.zip'
+ASSET_NAME = 'odemis_tiff_analyser_setup.exe'
 USER_AGENT = 'ODEMIS-Analyser'
 
 SNOOZE_OPTIONS = (('day', 1, 'one day'), ('week', 7, 'one week'), ('month', 30, 'one month'))
@@ -57,8 +57,14 @@ def latest_release(timeout: float = 8.0) -> dict | None:
 
 
 def find_asset(release: dict) -> str | None:
-    for asset in release.get('assets') or []:
+    """Prefer the known installer name, then fall back to any exe or zip."""
+    assets = release.get('assets') or []
+    for asset in assets:
         if asset.get('name') == ASSET_NAME:
+            return asset.get('browser_download_url')
+    for asset in assets:
+        name = (asset.get('name') or '').lower()
+        if name.endswith('.exe') or name.endswith('.zip'):
             return asset.get('browser_download_url')
     return None
 
@@ -116,40 +122,31 @@ def download(url: str, dest: Path, progress=None, timeout: float = 60.0) -> Path
     return dest
 
 
-def build_replace_script(app_dir: Path, source_dir: Path, exe_name: str) -> Path:
-    """A batch file that waits for this process to exit, swaps the tree, relaunches."""
+def build_install_script(setup_path: Path) -> Path:
+    """Wait for this process to exit, then run the installer silently."""
     script = Path(tempfile.gettempdir()) / f'odemis_update_{int(time.time())}.bat'
     lines = [
         '@echo off',
         'setlocal',
-        f'set "TARGET={app_dir}"',
-        f'set "SOURCE={source_dir}"',
-        f'set "EXE={exe_name}"',
+        f'set "SETUP={setup_path}"',
         'timeout /t 2 /nobreak >nul',
         ':wait',
-        'tasklist /FI "IMAGENAME eq %EXE%" 2>nul | find /I "%EXE%" >nul',
+        'tasklist /FI "IMAGENAME eq ODEMIS-Analyser.exe" 2>nul | find /I "ODEMIS-Analyser.exe" >nul',
         'if not errorlevel 1 (',
         '    timeout /t 1 /nobreak >nul',
         '    goto wait',
         ')',
-        'robocopy "%SOURCE%" "%TARGET%" /E /IS /NFL /NDL /NJH /NJS /R:2 /W:1 >nul',
-        'start "" "%TARGET%""\\""%EXE%"',
-        'rmdir /s /q "%SOURCE%" 2>nul',
+        '"%SETUP%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART',
         'del "%~f0" 2>nul',
     ]
     script.write_text('\r\n'.join(lines), encoding='ascii')
     return script
 
 
-def apply_update(zip_path: Path, app_dir: Path, exe_name: str) -> None:
-    stage = Path(tempfile.mkdtemp(prefix='odemis_stage_'))
-    shutil.unpack_archive(str(zip_path), str(stage))
-    inner = stage / 'ODEMIS-Analyser'
-    source = inner if inner.is_dir() else stage
-    script = build_replace_script(app_dir, source, exe_name)
+def apply_update(setup_path: Path) -> None:
+    script = build_install_script(setup_path)
     subprocess.Popen(['cmd', '/c', str(script)],
                      creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0))
-
 
 def is_frozen() -> bool:
     return bool(getattr(sys, 'frozen', False))
