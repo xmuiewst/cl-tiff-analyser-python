@@ -122,29 +122,41 @@ def download(url: str, dest: Path, progress=None, timeout: float = 60.0) -> Path
     return dest
 
 
-def build_install_script(setup_path: Path) -> Path:
-    """Wait for this process to exit, then run the installer silently."""
+def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path:
+    """Wait for this process to exit, install silently, then relaunch."""
     script = Path(tempfile.gettempdir()) / f'odemis_update_{int(time.time())}.bat'
     lines = [
         '@echo off',
-        'setlocal',
+        'setlocal enabledelayedexpansion',
         f'set "SETUP={setup_path}"',
+        f'set "APPDIR={app_dir}"',
+        f'set "EXE={exe_name}"',
+        'set /a TRIES=0',
         'timeout /t 2 /nobreak >nul',
         ':wait',
         'tasklist /FI "IMAGENAME eq ODEMIS-Analyser.exe" 2>nul | find /I "ODEMIS-Analyser.exe" >nul',
         'if not errorlevel 1 (',
+        '    set /a TRIES+=1',
+        '    if !TRIES! GEQ 60 goto install',
         '    timeout /t 1 /nobreak >nul',
         '    goto wait',
         ')',
+        ':install',
         '"%SETUP%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART',
+        'timeout /t 3 /nobreak >nul',
+        'start "" "%APPDIR%\\%EXE%"',
         'del "%~f0" 2>nul',
     ]
     script.write_text('\r\n'.join(lines), encoding='ascii')
     return script
 
 
-def apply_update(setup_path: Path) -> None:
-    script = build_install_script(setup_path)
+def apply_update(setup_path: Path, app_dir: Path | None = None,
+                 exe_name: str | None = None) -> None:
+    exe = Path(sys.executable)
+    target_dir = Path(app_dir) if app_dir else exe.parent
+    target_exe = exe_name or exe.name
+    script = build_install_script(setup_path, target_dir, target_exe)
     subprocess.Popen(['cmd', '/c', str(script)],
                      creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0))
 
