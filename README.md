@@ -75,7 +75,7 @@ Windows 也可直接双击 `run.bat`。
 
 ### 3. 界面布局
 
-沿用参考采集程序的深色主题（`#0f141b` 背景、`#2e7dff` 主色、圆角控件、Segoe UI / 微软雅黑）。
+默认深色主题（`#0f141b` 背景、`#2e7dff` 主色、圆角控件、Segoe UI / 微软雅黑），可在 **View → Theme** 切换到浅色或跟随系统，详见下文「主题」。
 
 ```
 ┌──────────────────────┬──────────────────────┬──────────────────┐
@@ -203,7 +203,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 框 ROI 第一点 | 青色圆圈标出，状态栏提示点对角 |
 | 框 ROI 第二点 | 黄色虚线框，ROI 图与 ROI 光谱同步更新 |
 | 线扫第一点 | 青色圆圈标出；主图与 ROI 图同步显示（ROI 图上取点自动换算成全图坐标）|
-| 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图 |
+| 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；Save figure 一次导出这三张图 |
 | ROI 平均 | 弹出结果窗口：均值曲线 + min-max 带 + 多峰拟合标注 |
 
 主图的坐标是全图坐标，ROI 图的坐标是 ROI 局部坐标，两者自动换算。两个图的选择互不影响：在主图点像素只改主图光谱，在 ROI 图点像素只改 ROI 光谱。
@@ -403,7 +403,7 @@ On Windows you can also double-click `run.bat`.
 
 ### Interface
 
-The dark theme mirrors the reference acquisition application: `#0f141b` background, `#2e7dff` accent, rounded controls, Segoe UI / Microsoft YaHei UI.
+The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded controls, Segoe UI / Microsoft YaHei UI. **View → Theme** switches to light or follow-system, see Theme below.
 
 ```
 ┌──────────────────────┬──────────────────────┬──────────────────┐
@@ -419,6 +419,17 @@ The dark theme mirrors the reference acquisition application: `#0f141b` backgrou
 (6) status bar: current action, warnings, processing statistics
 ```
 
+### Interaction
+
+| Action | Result |
+| --- | --- |
+| Click the main map | Red box marks the pixel (full coordinates), the top-right spectrum follows |
+| Click the ROI map | Red box marks the pixel (ROI-local coordinates), the bottom-right spectrum follows |
+| First ROI corner | Cyan circle, status bar asks for the opposite corner |
+| Second ROI corner | Yellow dashed rectangle, the ROI map and ROI spectrum update |
+| First line-scan point | Cyan circle, shown on both maps (ROI picks are converted to full coordinates) |
+| Second line-scan point | Both maps draw the path, then a result window opens: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
+| ROI average | Result window: mean curve, min-max band, multi-peak fit annotations |
 ### The seven mapping buttons
 
 Both maps carry an identical set, and all four states (two mappings, two colormaps) are independent.
