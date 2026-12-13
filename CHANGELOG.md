@@ -4,6 +4,146 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0] - 2026-12-13
+
+### Fixed
+
+- `--selftest` raised 'Must construct a QApplication before a QWidget': the checks ran
+  before the application object existed, and font enumeration needs it.
+
+## [3.6.0] - 2026-12-13
+
+### Fixed
+
+- The exported OME-TIFF wrote one PhysicalSizeX for every layer, taken from the
+  spectrum (0.0200) while the survey is 0.0136, inflating its field from 6.98 to
+  10.24 um. Each layer now keeps its own pixel size and position.
+- Rulers drawn on the spectrum stayed visible over the SEM layer at mismatched
+  coordinates. They are cleared on that view and restored on the way back.
+
+## [3.5.0] - 2026-12-13
+
+### Fixed
+
+- The update prompt depended on the launch: one attempt, exceptions swallowed. The
+  redirect probe now retries three times, and the SSL context is cached.
+
+## [3.4.0] - 2026-12-13
+
+### Fixed
+
+- Download and install crashed: the worker set the progress bar from a background
+  thread. It now records byte counts and the main-thread poll renders them.
+
+## [3.3.0] - 2026-12-13
+
+### Fixed
+
+- Exporting a white image turned the on-screen spectrum white for good. save_figure
+  now snapshots every attribute it touches and restores it afterwards.
+
+## [3.2.0] - 2026-12-13
+
+### Added
+
+- File info group: wrapped file name, parent folder, and a summary of shape, band
+  range and pixel size. The window title carries the name too.
+
+## [3.1.0] - 2026-12-13
+
+### Fixed
+
+- The update check failed silently where conda's OpenSSL points at a missing cafile;
+  the context now loads the Windows certificate store.
+- The anonymous API quota returned 403, indistinguishable from up to date. The tag
+  comes from the releases/latest redirect instead.
+
+## [3.0.0] - 2026-12-13
+
+### Fixed
+
+- PlotCanvas.axes called figure.clear() on every read, so any repaint or dialog
+  blanked a spectrum panel. It returns the existing axes; callers clear explicitly.
+- The spectrum legend appeared with a single trace. It shows only when a raw trace or
+  a fit accompanies the processed one.
+
+## [2.9.0] - 2026-12-13
+
+### Fixed
+
+- An explicit white scale bar was ignored: #ffffff doubled as the follow-the-text
+  sentinel. The sentinel is an empty string now.
+- The scientific-notation exponent above an axis ignored bold.
+
+## [2.8.0] - 2026-12-13
+
+### Fixed
+
+- The pixel selection box never moved: set_marker did not redraw, and the main map
+  never called it.
+- Measuring on the ROI map drew onto the main map. Coordinates convert to the full
+  image, and the ROI map shows the rulers that fit inside it.
+- The exponent above a colour bar kept the theme colour on white exports.
+
+## [2.7.0] - 2026-12-13
+
+### Added
+
+- Scale bar in the export preset: length in nm converted through the file's pixel
+  size, four corner positions, colour, thickness and label size, drawn in the preview.
+- The font list is editable and filters by case-insensitive substring.
+
+## [2.6.0] - 2026-12-13
+
+### Changed
+
+- The author reads Wang Sentong only, in the installer publisher, the About box and
+  the README.
+
+## [2.5.0] - 2026-12-13
+
+### Fixed
+
+- The image preset only reached the map export. Spectrum images, line-scan figures,
+  the ROI average and the analysis report ignored it. All share save_figure now.
+
+## [2.4.0] - 2026-12-13
+
+### Added
+
+- Presets export to a .json file and import back.
+
+### Fixed
+
+- Files without PhysicalSizeX no longer produce a fabricated nanometre length; the
+  ruler and the line scan count pixels and label themselves uncalibrated.
+
+## [2.3.0] - 2026-12-13
+
+### Fixed
+
+- Crash on exit: the scheme timer and band throttle kept running into destroyed
+  widgets. closeEvent stops and disconnects them.
+- A truncated download is detected and deleted; a file that is not a PE image is
+  refused before being handed to cmd.
+
+## [2.2.0] - 2026-12-13
+
+### Changed
+
+- Image Preset becomes a top-level menu beside File and View.
+
+## [2.1.0] - 2026-12-13
+
+### Added
+
+- Stacked drag rulers with a Measurement list.
+- Export image preset: background, font, size, bold, dpi, grid, transparency, with a
+  live preview.
+
+### Changed
+
+- Panel controls move from below each plot into the right column.
 ## [1.8.0] - 2026-12-13
 
 ### Removed

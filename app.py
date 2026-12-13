@@ -1,5 +1,6 @@
 from __future__ import annotations
 import contextlib
+import os
 import sys
 import threading
 import traceback
@@ -10,7 +11,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import theme
 from ui.main_window import MainWindow
 
-APP_VERSION = '3.6'
+APP_VERSION = '3.7'
 
 CHECKS: list = []
 
@@ -130,6 +131,8 @@ def _run_selftest() -> int:
             candidate = args[index + 1]
             if Path(candidate).exists():
                 sample = candidate
+    headless = os.environ.get('QT_QPA_PLATFORM') == 'offscreen'
+    QApplication.instance() or QApplication(sys.argv)
     _register_all()
     results = _run_checks(sample)
     report = _format(results)
@@ -139,9 +142,9 @@ def _run_selftest() -> int:
     except Exception:
         out = None
     print(report)
-    QApplication.instance() or QApplication(sys.argv)
     text = report + ((chr(10) * 2 + 'Saved to ' + str(out)) if out else '')
-    QMessageBox.information(None, 'Self test', text)
+    if not headless:
+        QMessageBox.information(None, 'Self test', text)
     return 0 if all(ok for _, ok, _ in results) else 1
 
 _last_scheme = {'value': None}
