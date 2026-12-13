@@ -52,6 +52,7 @@ class ImageView(QWidget):
     pixelClicked = pyqtSignal(int, int)
     roiCornerPicked = pyqtSignal(int, int)
     measurePicked = pyqtSignal(int, int)
+    measureCompleted = pyqtSignal(int, int, int, int)
     activated = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -68,8 +69,9 @@ class ImageView(QWidget):
         self._colormap = 'gray'
         self._show_bar = True
         self._scan_line = None
-        self._measure = None
-        self._measure_label = ''
+        self._measures: list = []
+        self._drag_start = None
+        self._drag_current = None
         self._label = QLabel()
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setMinimumSize(220, 180)
@@ -89,8 +91,9 @@ class ImageView(QWidget):
         self._roi = None
         self._pending_corner = None
         self._scan_line = None
-        self._measure = None
-        self._measure_label = ''
+        self._measures = []
+        self._drag_start = None
+        self._drag_current = None
         self._label.clear()
         if placeholder:
             self._label.setText(placeholder)
@@ -119,16 +122,17 @@ class ImageView(QWidget):
     def set_marker(self, row: int | None, col: int | None) -> None:
         self._marker = None if row is None else (row, col)
 
+    def set_measures(self, items) -> None:
+        self._measures = list(items)
+        self._redraw()
+
     def set_measure(self, start=None, end=None, label: str = '') -> None:
         if start is None:
-            self._measure = None
-            self._measure_label = ''
+            self._measures = []
         elif end is None:
-            self._measure = (start, start)
-            self._measure_label = ''
+            self._measures = [{'start': start, 'end': start, 'label': '', 'color': '#06d6a0'}]
         else:
-            self._measure = (start, end)
-            self._measure_label = label
+            self._measures = [{'start': start, 'end': end, 'label': label, 'color': '#06d6a0'}]
         self._redraw()
     def image_shape(self) -> tuple[int, int]:
         return self._shape
@@ -214,11 +218,11 @@ class ImageView(QWidget):
             for point in {start, end}:
                 centre = to_screen(point[0], point[1])
                 painter.drawEllipse(int(centre.x() - 5), int(centre.y() - 5), 10, 10)
-        if self._measure is not None:
-            start, end = self._measure
+        def draw_measure(start, end, label, colour, alpha=255):
             p0 = to_screen(start[0], start[1])
             p1 = to_screen(end[0], end[1])
-            pen = QPen(QColor('#06d6a0'))
+            colour.setAlpha(alpha)
+            pen = QPen(colour)
             pen.setWidth(2)
             painter.setPen(pen)
             if start != end:
@@ -226,10 +230,17 @@ class ImageView(QWidget):
             for point in {start, end}:
                 centre = to_screen(point[0], point[1])
                 painter.drawEllipse(int(centre.x() - 4), int(centre.y() - 4), 8, 8)
-            if self._measure_label and start != end:
+            if label and start != end:
                 mid = QPointF((p0.x() + p1.x()) / 2, (p0.y() + p1.y()) / 2)
-                painter.setPen(QPen(QColor('#06d6a0')))
-                painter.drawText(QPointF(mid.x() + 6, mid.y() - 6), self._measure_label)
+                painter.setPen(QPen(colour))
+                painter.drawText(QPointF(mid.x() + 6, mid.y() - 6), label)
+
+        for item in self._measures:
+            draw_measure(item['start'], item['end'], item.get('label', ''),
+                         QColor(item.get('color', '#06d6a0')))
+        if self._drag_start is not None and self._drag_current is not None:
+            draw_measure(self._drag_start, self._drag_current, 'dragging...',
+                         QColor('#06d6a0'), 160)
         if self._marker is not None:
             row, col = self._marker
             centre = to_screen(row, col)
@@ -270,10 +281,29 @@ class ImageView(QWidget):
             r, g, b, _ = cmap(t)
             gradient.setColorAt(1.0 - t, QColor(int(r * 255), int(g * 255), int(b * 255)))
         return gradient
+    def _image_point(self, event: QMouseEvent):
+        if self._pixmap is None or self._scale <= 0:
+            return None
+        position = event.position()
+        col = int((position.x() - self._origin.x()) / self._scale) + 1
+        row = int((position.y() - self._origin.y()) / self._scale) + 1
+        rows, cols = self._shape
+        if not (1 <= row <= rows and 1 <= col <= cols):
+            return None
+        return row, col
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.activated.emit()
         if self._pixmap is None or event.button() != Qt.MouseButton.LeftButton:
+            return
+        if self._pick_mode == 'measure':
+            point = self._image_point(event)
+            if point is None:
+                return
+            self._drag_start = point
+            self._drag_current = point
+            self._redraw()
             return
         position = event.position()
         if self._scale <= 0:
@@ -293,6 +323,26 @@ class ImageView(QWidget):
             self.measurePicked.emit(row, col)
         else:
             self.pixelClicked.emit(row, col)
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._drag_start is None:
+            return
+        point = self._image_point(event)
+        if point is None:
+            return
+        self._drag_current = point
+        self._redraw()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._drag_start is None or event.button() != Qt.MouseButton.LeftButton:
+            return
+        end = self._drag_current or self._drag_start
+        start = self._drag_start
+        self._drag_start = None
+        self._drag_current = None
+        if start != end:
+            self.measureCompleted.emit(start[0], start[1], end[0], end[1])
+        self._redraw()
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._redraw()

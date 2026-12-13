@@ -3,15 +3,16 @@ from pathlib import Path
 import numpy as np
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup
-from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout,
+from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout,
                              QGroupBox, QHBoxLayout, QLabel, QMainWindow,
                              QMessageBox, QProgressDialog, QPushButton, QSlider,
-                             QSplitter, QToolBar, QVBoxLayout, QWidget)
+                             QScrollArea, QSplitter, QToolBar, QVBoxLayout, QWidget)
 from core.colormaps import COLORMAP_OPTIONS, visible_rgb
 from core.fitting import fit_multi_peak
 from core.geometry import clamp_bounds, crop_cube, line_scan_profile
-from core.mappings import (OperationCancelled, build_band_cumsum, compute_mapping,
-                           is_band_dependent, is_fwhm_mode)
+from core.mappings import (FWHM_METHODS, MAPPING_MODES, OperationCancelled,
+                           build_band_cumsum, compute_mapping, is_band_dependent,
+                           is_fwhm_mode)
 from core.processing import (DENOISE_OPTIONS, SMOOTHING_OPTIONS, apply_denoise,
                              denoise_statistics, hann_smooth)
 from core.reader import OdemisError, read_odemis_tiff
@@ -58,8 +59,7 @@ class MainWindow(QMainWindow):
         self.line_scan_points: list[tuple[int, int]] = []
         self.roi_selected_pixel: tuple[int, int] | None = None
         self.selected_area = 'total_map'
-        self.measure_points: list[tuple[int, int]] = []
-        self.measure_result = ''
+        self.measures: list[dict] = []
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
         self._band_timer = QTimer(self)
@@ -93,6 +93,7 @@ class MainWindow(QMainWindow):
             f'<b>ODEMIS TIFF Analyser</b><br>Version {version}<br><br>'
             'Reads, explores, analyses and writes back ODEMIS / Delmic SPARC<br>'
             'cathodoluminescence spectral TIFF files.<br><br>'
+            'Author: 王森童 (Wang Sentong), Xiamen University<br>'
             'MIT licence. Built with PyQt6, numpy, scipy, tifffile and matplotlib.')
 
     def _toggle_colourbar(self, on: bool) -> None:
@@ -114,38 +115,71 @@ class MainWindow(QMainWindow):
             return
         if not self._ensure_mapping_view():
             return
-        self.measure_points = []
-        self.measure_result = ''
-        self.measure_label.setText('Click two points on the main map')
+        self.measure_label.setText('Drag on the map to add a ruler')
         self.total_map.view.set_pick_mode('measure')
-        self.total_map.view.set_measure(None)
-        self._status('Measure: click the first point')
+        self.roi_map.view.set_pick_mode('measure')
+        self._status('Measure: drag across the feature')
 
-    def _measure_click(self, row: int, col: int) -> None:
+    def _measure_completed(self, r0: int, c0: int, r1: int, c1: int) -> None:
         if self.data is None:
             return
-        self.measure_points.append((row, col))
-        if len(self.measure_points) > 2:
-            self.measure_points = self.measure_points[-2:]
-        if len(self.measure_points) == 1:
-            self.total_map.view.set_measure(self.measure_points[0])
-            self.measure_label.setText('Click the second point')
-            self._status(f'Measure: from row {row}, col {col}')
-            return
-        (r0, c0), (r1, c1) = self.measure_points
         pixel = self.data.pixel_size_um
         dr = (r1 - r0) * pixel * 1000.0
         dc = (c1 - c0) * pixel * 1000.0
         distance = float(np.hypot(dr, dc))
         angle = float(np.degrees(np.arctan2(dr, dc)))
-        text = f'{distance:.1f} nm'
-        self.total_map.view.set_measure((r0, c0), (r1, c1), text)
-        self.measure_result = text
-        self.measure_label.setText(
-            f'{text}  |  dRow {(r1 - r0) * pixel * 1000:.1f} nm, '
-            f'dCol {(c1 - c0) * pixel * 1000:.1f} nm, {angle:.0f} deg')
-        self._status(f'Measured {text} between ({r0},{c0}) and ({r1},{c1})')
+        palette = ('#06d6a0', '#ffd166', '#ef476f', '#118ab2', '#c77dff')
+        colour = palette[len(self.measures) % len(palette)]
+        self.measures.append({
+            'start': (r0, c0), 'end': (r1, c1),
+            'label': f'{distance:.1f} nm', 'color': colour,
+        })
+        self._refresh_measures()
+        self._status(
+            f'Ruler {len(self.measures)}: {distance:.1f} nm  '
+            f'(dRow {dr:.1f}, dCol {dc:.1f} nm, {angle:.0f} deg)')
 
+    def _refresh_measures(self) -> None:
+        self.total_map.view.set_measures(self.measures)
+        self.roi_map.view.set_measures([])
+        while self.measure_list.count():
+            item = self.measure_list.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        if not self.measures:
+            empty = QLabel('No rulers yet - press Measure and drag')
+            empty.setObjectName('statusHint')
+            self.measure_list.addWidget(empty)
+            self.measure_label.setText('Press Measure, then drag across a feature')
+            return
+        self.measure_label.setText(f'{len(self.measures)} ruler(s) on the map')
+        for index, item in enumerate(self.measures):
+            row = QWidget()
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(4)
+            dot = QLabel()
+            dot.setFixedSize(10, 10)
+            dot.setStyleSheet(f'background: {item["color"]}; border-radius: 5px;')
+            row_layout.addWidget(dot)
+            text = QLabel(item['label'])
+            row_layout.addWidget(text, 1)
+            remove = QPushButton('x')
+            remove.setFixedSize(22, 22)
+            remove.setToolTip('Delete this ruler')
+            remove.clicked.connect(lambda _=False, i=index: self._remove_measure(i))
+            row_layout.addWidget(remove)
+            self.measure_list.addWidget(row)
+
+    def _remove_measure(self, index: int) -> None:
+        if 0 <= index < len(self.measures):
+            self.measures.pop(index)
+            self._refresh_measures()
+
+    def _clear_measures(self) -> None:
+        self.measures = []
+        self._refresh_measures()
     def _build_toolbar(self) -> None:
         bar = QToolBar('Tools', self)
         bar.setMovable(False)
@@ -198,7 +232,46 @@ class MainWindow(QMainWindow):
             index = self.colormap_combo.findData(key)
             if index >= 0:
                 self.colormap_combo.setCurrentIndex(index)
+        self._sync_mapping_controls()
         self._status(f'Selected: {self._area_label(name)}')
+
+    def _mapping_button(self, key: str) -> None:
+        if self.data is None:
+            return
+        if self.selected_area not in ('total_map', 'roi_map'):
+            self._status('Select a map first to change its mapping')
+            return
+        which = 'total' if self.selected_area == 'total_map' else 'roi'
+        self._set_mapping(which, key)
+
+    def _fwhm_chosen(self, _index: int) -> None:
+        if self.data is None:
+            return
+        if self.selected_area not in ('total_map', 'roi_map'):
+            return
+        which = 'total' if self.selected_area == 'total_map' else 'roi'
+        self._set_mapping(which, self.fwhm_combo.currentData())
+
+    def _sync_mapping_controls(self) -> None:
+        is_map = self.selected_area in ('total_map', 'roi_map')
+        which = 'total' if self.selected_area == 'total_map' else 'roi'
+        self.mapping_target_label.setText(
+            f'Applies to: {self._area_label(self.selected_area)}' if is_map
+            else 'Select a map to change its mapping')
+        for button in self.mapping_buttons.values():
+            button.setEnabled(is_map)
+        self.fwhm_combo.setEnabled(is_map)
+        if not is_map:
+            return
+        active = self.total_mapping if which == 'total' else self.roi_mapping
+        fwhm = self.total_fwhm if which == 'total' else self.roi_fwhm
+        for key, button in self.mapping_buttons.items():
+            button.setProperty('active', key == active)
+            button.style().unpolish(button)
+            button.style().polish(button)
+        index = self.fwhm_combo.findData(fwhm)
+        if index >= 0:
+            self.fwhm_combo.setCurrentIndex(index)
 
     def _on_colormap_chosen(self, _index: int) -> None:
         key = self.colormap_combo.currentData()
@@ -224,6 +297,10 @@ class MainWindow(QMainWindow):
         self.export_ome_action = QAction('OME-TIFF...', self)
         self.export_ome_action.triggered.connect(lambda: self._export_selected('ome'))
         export_menu.addAction(self.export_ome_action)
+        export_menu.addSeparator()
+        settings_action = QAction('Image settings...', self)
+        settings_action.triggered.connect(self._edit_export_preset)
+        export_menu.addAction(settings_action)
         file_menu.addSeparator()
         quit_action = QAction('Quit', self)
         quit_action.setShortcut('Ctrl+Q')
@@ -368,16 +445,46 @@ class MainWindow(QMainWindow):
         self.colormap_combo.activated.connect(self._on_colormap_chosen)
         colormap_layout.addWidget(self.colormap_combo)
         column.addWidget(colormap_box)
+        mapping_box = QGroupBox('Mapping')
+        mapping_layout = QVBoxLayout(mapping_box)
+        mapping_layout.setSpacing(6)
+        self.mapping_target_label = QLabel('Applies to: Total map')
+        self.mapping_target_label.setObjectName('statusHint')
+        mapping_layout.addWidget(self.mapping_target_label)
+        grid = QGridLayout()
+        grid.setSpacing(4)
+        self.mapping_buttons = {}
+        for index, (key, label) in enumerate(MAPPING_MODES):
+            button = QPushButton(label)
+            button.setMinimumHeight(26)
+            button.clicked.connect(lambda _=False, k=key: self._mapping_button(k))
+            grid.addWidget(button, index // 3, index % 3)
+            self.mapping_buttons[key] = button
+        mapping_layout.addLayout(grid)
+        self.fwhm_combo = QComboBox()
+        for key, label in FWHM_METHODS:
+            self.fwhm_combo.addItem(label, key)
+        self.fwhm_combo.activated.connect(self._fwhm_chosen)
+        mapping_layout.addWidget(self.fwhm_combo)
+        column.addWidget(mapping_box)
         measure_box = QGroupBox('Measurement')
         measure_layout = QVBoxLayout(measure_box)
         measure_layout.setSpacing(6)
-        self.measure_label = QLabel('Press Measure, then click two points')
+        self.measure_label = QLabel('Press Measure, then drag across a feature')
         self.measure_label.setObjectName('statusHint')
         self.measure_label.setWordWrap(True)
         measure_layout.addWidget(self.measure_label)
+        self.measure_list = QVBoxLayout()
+        self.measure_list.setSpacing(3)
+        measure_layout.addLayout(self.measure_list)
+        button_row = QHBoxLayout()
         measure_button = QPushButton('Measure')
         measure_button.clicked.connect(self._start_measure)
-        measure_layout.addWidget(measure_button)
+        button_row.addWidget(measure_button)
+        clear_button = QPushButton('Clear all')
+        clear_button.clicked.connect(self._clear_measures)
+        button_row.addWidget(clear_button)
+        measure_layout.addLayout(button_row)
         column.addWidget(measure_box)
         analysis_box = QGroupBox('Analysis')
         analysis_layout = QVBoxLayout(analysis_box)
@@ -398,7 +505,15 @@ class MainWindow(QMainWindow):
         analysis_layout.addWidget(self.metrics_label)
         column.addWidget(analysis_box)
         column.addStretch(1)
-        return host
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(host)
+        scroll.setMinimumWidth(290)
+        scroll.setMaximumWidth(340)
+        return scroll
+
     def _connect_signals(self) -> None:
         self.total_map.mappingRequested.connect(
             lambda key: self._set_mapping('total', key))
@@ -411,8 +526,8 @@ class MainWindow(QMainWindow):
         self.roi_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'roi'))
         self.total_map.activated.connect(lambda: self._set_selected_area('total_map'))
         self.roi_map.activated.connect(lambda: self._set_selected_area('roi_map'))
-        self.total_map.measurePicked.connect(self._measure_click)
-        self.roi_map.measurePicked.connect(self._measure_click)
+        self.total_map.measureCompleted.connect(self._measure_completed)
+        self.roi_map.measureCompleted.connect(self._measure_completed)
         self.total_spectrum.activated.connect(
             lambda: self._set_selected_area('total_spectrum'))
         self.roi_spectrum.activated.connect(
@@ -1021,6 +1136,14 @@ class MainWindow(QMainWindow):
             text = f'pixel [{row}, {col}]  raw peak {peak:.1f} nm  (fit failed)'
         self.metrics_label.setText(text)
 
+    def _edit_export_preset(self) -> None:
+        from core import export_preset
+        from .export_preset_dialog import ExportPresetDialog
+        dialog = ExportPresetDialog(export_preset.load(), self)
+        if dialog.exec():
+            export_preset.save(dialog.preset())
+            self._status('Export image settings saved')
+
     def _export_selected(self, fmt: str) -> None:
         if self.data is None:
             QMessageBox.information(self, 'No data', 'Import a TIFF file first.')
@@ -1146,9 +1269,19 @@ class MainWindow(QMainWindow):
         caption = payload.get('caption') or ''
         units = payload.get('units') or ''
         colormap = payload.get('colormap') or 'viridis'
+        from core import export_preset
+        preset = export_preset.load()
+        background = export_preset.resolve_background(preset)
+        foreground = export_preset.resolve_foreground(preset)
+        family = preset.get('font_family') or None
+        weight = 'bold' if preset.get('bold') else 'normal'
+        font_size = preset.get('font_size', 10)
+        dpi = preset.get('dpi', 300)
+        face = 'none' if background == 'none' else background
         pixel = self.data.pixel_size_um if self.data else 0.0
-        fig = Figure(figsize=(6.6, 5.8), dpi=300)
+        fig = Figure(figsize=(6.6, 5.8), dpi=dpi)
         FigureCanvasAgg(fig)
+        fig.set_facecolor(face)
         ax = fig.add_subplot(111)
         if values.ndim == 3 and values.shape[2] == 3:
             rows, cols = values.shape[:2]
@@ -1166,14 +1299,39 @@ class MainWindow(QMainWindow):
             image = ax.imshow(values, cmap=cmap, extent=extent,
                               interpolation='nearest')
             bar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.03)
-            bar.set_label(units or 'Intensity')
-        ax.set_xlabel('x (\u00b5m)')
-        ax.set_ylabel('y (\u00b5m)')
-        ax.set_title(caption or 'Mapping', fontsize=10)
-        ax.tick_params(labelsize=8)
+            bar.set_label(units or 'Intensity', fontsize=font_size,
+                          fontweight=weight, color=foreground,
+                          family=family or None)
+            bar.ax.tick_params(labelsize=max(4, font_size - 1),
+                               colors=foreground)
+            for label in bar.ax.get_yticklabels():
+                label.set_fontweight(weight)
+                label.set_color(foreground)
+                if family:
+                    label.set_fontfamily(family)
+            bar.outline.set_edgecolor(foreground)
+        ax.set_facecolor(face)
+        ax.set_xlabel('x (\u00b5m)', fontsize=font_size, fontweight=weight,
+                      color=foreground, family=family or None)
+        ax.set_ylabel('y (\u00b5m)', fontsize=font_size, fontweight=weight,
+                      color=foreground, family=family or None)
+        ax.set_title(caption or 'Mapping', fontsize=font_size + 1,
+                     fontweight=weight, color=foreground, family=family or None)
+        ax.tick_params(labelsize=max(4, font_size - 1), colors=foreground)
+        for label in list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
+            label.set_fontweight(weight)
+            if family:
+                label.set_fontfamily(family)
+        for spine in ax.spines.values():
+            spine.set_color(foreground)
+        if preset.get('grid'):
+            ax.grid(True, color=foreground, alpha=0.25, linewidth=0.5)
+        else:
+            ax.grid(False)
+        ax.set_axisbelow(True)
         fig.tight_layout()
-        fig.savefig(path, dpi=300, facecolor=fig.get_facecolor(),
-                    bbox_inches='tight')
+        fig.savefig(path, dpi=dpi, facecolor=face, bbox_inches='tight',
+                    transparent=(background == 'none'))
     def _export_spectrum(self, which: str, key: str) -> None:
         if self.data is None:
             return

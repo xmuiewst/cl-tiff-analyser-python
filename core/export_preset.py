@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+DEFAULTS = {
+    'background': 'dark',
+    'font_family': '',
+    'font_size': 10,
+    'bold': False,
+    'dpi': 300,
+    'grid': True,
+    'transparent': False,
+}
+
+BACKGROUNDS = (
+    ('dark', 'Dark'),
+    ('light', 'Light'),
+    ('white', 'White'),
+)
+
+
+def settings_path() -> Path:
+    import os
+    base = os.environ.get('APPDATA') or str(Path.home())
+    return Path(base) / 'ODEMIS-Analyser' / 'settings.json'
+
+
+def load() -> dict:
+    try:
+        data = json.loads(settings_path().read_text(encoding='utf-8'))
+    except Exception:
+        return dict(DEFAULTS)
+    preset = data.get('export_preset')
+    if not isinstance(preset, dict):
+        return dict(DEFAULTS)
+    merged = dict(DEFAULTS)
+    merged.update({k: v for k, v in preset.items() if k in DEFAULTS})
+    return merged
+
+
+def save(preset: dict) -> None:
+    path = settings_path()
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except Exception:
+        data = {}
+    data['export_preset'] = {k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2), encoding='utf-8')
+    except Exception:
+        pass
+
+
+def available_fonts() -> list:
+    from PyQt6.QtGui import QFontDatabase
+    from PyQt6.QtWidgets import QApplication
+    if QApplication.instance() is None:
+        return []
+    families = QFontDatabase.families()
+    return [f for f in families if not f.startswith('@')]
+
+
+def resolve_background(preset: dict) -> str:
+    if preset.get('transparent'):
+        return 'none'
+    return {'dark': '#121922', 'light': '#f2f5f9', 'white': '#ffffff'}.get(
+        preset.get('background', 'dark'), '#121922')
+
+
+def resolve_foreground(preset: dict) -> str:
+    return '#ffffff' if preset.get('background') == 'dark' else '#1f2a37'

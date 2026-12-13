@@ -221,12 +221,30 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 线扫第一点 | 青色圆圈标出；主图与 ROI 图同步显示（ROI 图上取点自动换算成全图坐标）|
 | 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；Save figure 一次导出这三张图 |
 | ROI 平均 | 弹出结果窗口：均值曲线 + min-max 带 + 多峰拟合标注 |
-| 测量第一点 | 青色圆点标出，状态栏提示点第二点 |
-| 测量第二点 | 主图画青色线段，中点标注距离（nm）；右侧 Measurement 分组显示总距、dRow、dCol 和倾角 |
+| 测量 | 在主图上**按住拖动**即可量一段距离 |
 
 **快捷栏**（菜单栏下方）：`Select pixel` / `Select ROI` / `Line scan` / `Measure`。测量也可从右侧 Measurement 分组的 Measure 按钮启动。
 
-测量按像素尺寸换算：`距离 = √(dRow² + dCol²) × 像素尺寸`。6 kV 数据（0.02 µm/px）下 30 像素 = 600 nm。
+**标尺支持多个并存**：每次拖动生成一条，颜色自动轮换（青、黄、红、蓝、紫），中点标注距离。右侧 Measurement 分组列出所有标尺，每项右侧有 `x` 可单独删除，底部 `Clear all` 一次清空。
+
+按像素尺寸换算：`距离 = √(dRow² + dCol²) × 像素尺寸`。6 kV 数据（0.02 µm/px）下 30 像素 = 600 nm。
+
+### 10.1 导出图片预设
+
+**File → Export selected area → Image settings...** 打开预设对话框，设定一次、长期生效：
+
+| 项 | 可选 |
+| --- | --- |
+| Background | Dark / Light / White，另有 Transparent 开关 |
+| Font | 读取系统全部字体（本机 200+ 种），留空则用程序默认 |
+| Font size | 4–48 pt |
+| Bold text | 加粗开关 |
+| Resolution | 72–1200 dpi |
+| Grid lines | 网格开关 |
+
+对话框下半部分是**实时预览**：改任何一项，预览图立刻重绘，所见即导出。设置保存到 `%APPDATA%\ODEMIS-Analyser\settings.json`，之后每次导出 PNG 都按这套参数渲染。
+
+白色背景 + 加粗 + 无网格的组合可以直接贴进论文。
 
 主图的坐标是全图坐标，ROI 图的坐标是 ROI 局部坐标，两者自动换算。两个图的选择互不影响：在主图点像素只改主图光谱，在 ROI 图点像素只改 ROI 光谱。
 **ROI 光谱的两种模式**：框好 ROI 后默认显示平均值（标题 `ROI Average Spectrum`）；在 ROI 图上点任意像素，切换为该像素的光谱（标题 `ROI pixel [r, c]`），再框选一次即恢复平均。
@@ -388,7 +406,11 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 1. **平滑窗口越大，窄峰被压得越狠**。光谱只有 1024 点、跨度约 430 nm，25 pt 相当于 10 nm 的窗，足以把 380 nm 那个半高宽 18 nm 的峰削掉一半。看包络趋势用 15–25 pt，量峰位和峰宽请用 3–9 pt。
 2. **PCA 分量越少越平滑，但可能吃掉真实弱峰**。4 分量通常保留 99.8% 方差，是安全起点；2 分量适合信噪比极差的数据，但会让双峰结构塌成一个。
 3. **波段滑块只对两个映射生效**。`Intensity` 和 `Ratio` 会跟着变，其余五个永远用全波段。所以拖滑块时看到其它图不动是正常的。
-### 16. 许可
+### 16. 作者与许可
+
+作者：**王森童**（Wang Sentong），厦门大学。
+
+### 16.1 许可
 
 MIT，见 [LICENSE](LICENSE)。
 
@@ -450,12 +472,30 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 | First line-scan point | Cyan circle, shown on both maps (ROI picks are converted to full coordinates) |
 | Second line-scan point | Both maps draw the path, then a result window opens: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
 | ROI average | Result window: mean curve, min-max band, multi-peak fit annotations |
-| First measure point | Cyan dot, status bar asks for the second |
-| Second measure point | Cyan line on the map with the distance (nm) at its midpoint; the Measurement group shows distance, dRow, dCol and the angle |
+| Measure | **Drag** on the main map to measure a span |
 
 **Toolbar** (under the menu bar): `Select pixel` / `Select ROI` / `Line scan` / `Measure`. Measuring also starts from the Measure button in the Measurement group.
 
+**Rulers stack.** Each drag adds one, cycling through cyan, yellow, red, blue and purple, with the length printed at its midpoint. The Measurement group lists them all; the `x` on each row deletes that ruler, `Clear all` empties the list.
+
 Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 6 kV data (0.02 µm/px) 30 pixels read 600 nm.
+
+### 10.1 Export image preset
+
+**File → Export selected area → Image settings...** opens a preset that applies to every PNG you export:
+
+| Setting | Choices |
+| --- | --- |
+| Background | Dark / Light / White, plus a Transparent switch |
+| Font | every family installed on the machine (200+ here); leave on default to inherit |
+| Font size | 4–48 pt |
+| Bold text | on or off |
+| Resolution | 72–1200 dpi |
+| Grid lines | on or off |
+
+The lower half of the dialog is a **live preview**: change anything and the sample redraws immediately. Settings persist in `%APPDATA%\ODEMIS-Analyser\settings.json` and every later PNG export uses them.
+
+White background with bold text and no grid is ready to drop into a paper.
 ### The seven mapping buttons
 
 Both maps carry an identical set, and all four states (two mappings, two colormaps) are independent.
@@ -707,6 +747,10 @@ Every control in the interface and what it actually changes.
 1. **A wider smoothing window flattens narrow peaks.** The spectrum holds 1024 points across roughly 430 nm, so 25 pt spans about 10 nm, enough to halve the 380 nm feature that is only 18 nm wide. Use 15-25 pt to read an envelope, 3-9 pt when peak position or width matters.
 2. **Fewer PCA components means smoother but can swallow real weak peaks.** Four components usually retain 99.8 % of the variance and is a safe starting point; two suits very noisy data but can collapse a two-peak structure into one.
 3. **The band sliders only affect two mappings.** `Intensity` and `Ratio` follow them; the other five always use the full spectrum, so those maps not moving is expected.
-### License
+### Author and licence
+
+Author: **Wang Sentong**, Xiamen University.
+
+### Licence
 
 MIT, see [LICENSE](LICENSE).
