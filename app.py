@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import APP_STYLESHEET, apply_dark_plot_style
 from ui.main_window import MainWindow
 
-APP_VERSION = '1.1'
+APP_VERSION = '1.2'
 
 CHECKS: list = []
 

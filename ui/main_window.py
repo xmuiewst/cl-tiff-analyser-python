@@ -771,26 +771,28 @@ class MainWindow(QMainWindow):
                                     'This file carries no SEM survey image, so position '
                                     'alignment cannot be written.')
                 return
-            sub = crop_cube(cube, bounds)
+            masked = np.zeros_like(cube)
+            masked[bounds.row_start - 1:bounds.row_end,
+                   bounds.col_start - 1:bounds.col_end, :] = \
+                cube[bounds.row_start - 1:bounds.row_end,
+                     bounds.col_start - 1:bounds.col_end, :]
             default = self.data.fullpath.with_name(
                 f'{self.data.fullpath.stem}_roi_{bounds.rows}x{bounds.cols}.ome.tiff')
             path, _ = QFileDialog.getSaveFileName(
-                self, 'Save ROI OME-TIFF aligned for ODEMIS', str(default),
+                self, 'Save ROI OME-TIFF for ODEMIS', str(default),
                 'TIFF files (*.tif *.tiff)')
             if not path:
                 return
             try:
                 summary = write_full_odemis_tiff(
-                    path, sub, self.data.wavelengths,
+                    path, masked, self.data.wavelengths,
                     survey=self.data.survey_map,
                     concurrent=self.data.concurrent_map,
                     preview=self.data.preview_image,
                     pixel_size_um=self.data.pixel_size_um,
                     acquisition_date=self.data.acquisition_date,
                     instrument_xml=self.data.instrument_xml,
-                    extra_settings=self.data.extra_settings,
-                    row_offset=bounds.row_start - 1,
-                    col_offset=bounds.col_start - 1)
+                    extra_settings=self.data.extra_settings)
             except Exception as error:
                 QMessageBox.critical(self, 'Save failed', str(error))
                 return
@@ -798,8 +800,9 @@ class MainWindow(QMainWindow):
                 self, 'Saved',
                 f'{summary.pages} pages, '
                 f'{summary.size_bytes / 1024 / 1024:.2f} MB\n{path}\n\n'
-                'The SEM images are complete; the spectral stack covers only the ROI, '
-                'with its position recorded so ODEMIS can place it.')
+                'The SEM images are complete. The spectral stack keeps the original '
+                'grid size, with everything outside the ROI set to zero, so ODEMIS '
+                'reproduces the same geometry as the source acquisition.')
             self._status(f'ROI OME-TIFF saved: {path}')
             return
         if key == 'croppedtiff':
