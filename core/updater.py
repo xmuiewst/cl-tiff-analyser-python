@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,16 @@ def save_settings(data: dict) -> None:
         pass
 
 
+def _ssl_context():
+    """conda OpenSSL points at a missing cafile; borrow the Windows store."""
+    context = ssl.create_default_context()
+    try:
+        context.load_default_certs()
+    except Exception:
+        pass
+    return context
+
+
 def parse_version(text: str) -> tuple:
     numbers = re.findall(r'\d+', text or '')
     return tuple(int(n) for n in numbers[:3]) if numbers else ()
@@ -52,7 +63,8 @@ def latest_release(timeout: float = 8.0) -> dict | None:
         RELEASES_API,
         headers={'User-Agent': USER_AGENT, 'Accept': 'application/vnd.github+json'},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout,
+                                context=_ssl_context()) as response:
         return json.load(response)
 
 
@@ -69,16 +81,42 @@ def find_asset(release: dict) -> str | None:
     return None
 
 
+def latest_tag_by_redirect(timeout: float = 8.0) -> str | None:
+    """Read the tag from the /releases/latest redirect, sparing the API quota."""
+    request = urllib.request.Request(
+        RELEASES_PAGE,
+        method='HEAD',
+        headers={'User-Agent': USER_AGENT},
+    )
+    with urllib.request.urlopen(request, timeout=timeout,
+                                context=_ssl_context()) as response:
+        final = response.geturl()
+    tail = final.rstrip('/').rsplit('/', 1)[-1]
+    return tail or None
+
+
+def asset_url(tag: str) -> str:
+    return (f'https://github.com/{REPOSITORY}/releases/download/'
+            f'{tag}/{ASSET_NAME}')
+
+
 def check(current: str, timeout: float = 8.0) -> dict | None:
     """Return release details when a newer version exists and is not snoozed."""
+    tag = None
+    release = None
     try:
-        release = latest_release(timeout)
+        tag = latest_tag_by_redirect(timeout)
     except Exception:
-        return None
-    if not release:
-        return None
+        tag = None
+    if not tag:
+        try:
+            release = latest_release(timeout)
+        except Exception:
+            return None
+        if not release:
+            return None
+        tag = release.get('tag_name') or ''
 
-    tag = release.get('tag_name') or ''
     remote = parse_version(tag)
     local = parse_version(current)
     if not remote or not local or remote <= local:
@@ -89,12 +127,23 @@ def check(current: str, timeout: float = 8.0) -> dict | None:
     if until > time.time():
         return None
 
+    notes = ''
+    published = ''
+    if release is None:
+        try:
+            release = latest_release(timeout)
+        except Exception:
+            release = None
+    if release:
+        notes = (release.get('body') or '')[:1500]
+        published = release.get('published_at') or ''
+
     return {
         'tag': tag,
-        'url': release.get('html_url') or RELEASES_PAGE,
-        'notes': (release.get('body') or '')[:1500],
-        'asset': find_asset(release),
-        'published': release.get('published_at') or '',
+        'url': f'https://github.com/{REPOSITORY}/releases/tag/{tag}',
+        'notes': notes,
+        'asset': (find_asset(release) if release else None) or asset_url(tag),
+        'published': published,
     }
 
 
@@ -107,7 +156,8 @@ def snooze(days: int) -> None:
 def download(url: str, dest: Path, progress=None, timeout: float = 60.0) -> Path:
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout,
+                                context=_ssl_context()) as response:
         total = int(response.headers.get('Content-Length') or 0)
         done = 0
         with open(dest, 'wb') as handle:
