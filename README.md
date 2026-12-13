@@ -368,6 +368,20 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 3. 至少 4 个点才能拟合 3 参数模型
 4. 所有点的峰值提取应来自同一套判据
 
+### 9.1 当前文件
+
+右侧栏最上方是 **File info**，导入后显示：
+
+| 项 | 内容 |
+| --- | --- |
+| 文件名 | 自动折行完整显示，悬停可看全名 |
+| 所在目录 | 显示父文件夹名（如 `...\2025-11-05-paper-used`），悬停看完整路径，文字可选中复制 |
+| 概要 | 尺寸 `75 x 75, 1024 bands`、波段 `283.0-714.7 nm`、像素尺寸 `0.02 µm/px` |
+
+窗口标题也同步显示文件名：`ODEMIS TIFF Analyser - xxx.ome.tiff`。
+
+没有空间标定的文件，像素尺寸一行会写 `no spatial calibration`。
+
 ### 10. 菜单与导出
 
 顶部三个菜单：
@@ -741,6 +755,20 @@ Right column `Analysis` -> `Trend / fit panel` -> `Open`.
 2. Temperature must be in **kelvin**.
 3. Three-parameter models need at least four points.
 4. Every point should use the same peak-extraction criterion.
+
+### The current file
+
+**File info** sits at the top of the right column and shows, once a TIFF is loaded:
+
+| Item | Contents |
+| --- | --- |
+| File name | wrapped so it reads in full; hover for the bare name |
+| Folder | the parent folder (for example `...\2025-11-05-paper-used`); hover for the full path, text is selectable |
+| Summary | shape `75 x 75, 1024 bands`, range `283.0-714.7 nm`, pixel size `0.02 µm/px` |
+
+The window title carries the file name too: `ODEMIS TIFF Analyser - xxx.ome.tiff`.
+
+Files without a pixel size print `no spatial calibration` on that line.
 
 ### Menus and exports
 

@@ -449,6 +449,26 @@ class MainWindow(QMainWindow):
         column = QVBoxLayout(host)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(10)
+        file_box = QGroupBox('File info')
+        file_layout = QVBoxLayout(file_box)
+        file_layout.setSpacing(4)
+        self.file_name_label = QLabel('No file loaded')
+        self.file_name_label.setObjectName('sectionTitle')
+        self.file_name_label.setWordWrap(True)
+        self.file_name_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        file_layout.addWidget(self.file_name_label)
+        self.file_path_label = QLabel('')
+        self.file_path_label.setObjectName('statusHint')
+        self.file_path_label.setWordWrap(True)
+        self.file_path_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        file_layout.addWidget(self.file_path_label)
+        self.file_detail_label = QLabel('')
+        self.file_detail_label.setObjectName('statusHint')
+        self.file_detail_label.setWordWrap(True)
+        file_layout.addWidget(self.file_detail_label)
+        column.addWidget(file_box)
         display_box = QGroupBox('Visualization Options')
         display_layout = QVBoxLayout(display_box)
         display_layout.setSpacing(6)
@@ -510,7 +530,7 @@ class MainWindow(QMainWindow):
             button = QPushButton(label)
             button.setMinimumHeight(26)
             button.clicked.connect(lambda _=False, k=key: self._mapping_button(k))
-            grid.addWidget(button, index // 3, index % 3)
+            grid.addWidget(button, index // 2, index % 2)
             self.mapping_buttons[key] = button
         mapping_layout.addLayout(grid)
         self.fwhm_combo = QComboBox()
@@ -562,8 +582,8 @@ class MainWindow(QMainWindow):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(host)
-        scroll.setMinimumWidth(290)
-        scroll.setMaximumWidth(340)
+        scroll.setMinimumWidth(330)
+        scroll.setMaximumWidth(380)
         return scroll
 
     def _connect_signals(self) -> None:
@@ -662,6 +682,7 @@ class MainWindow(QMainWindow):
         self.total_map.view.set_roi(None)
         self.roi_map.view.set_roi(None)
         self.roi_status.setText('ROI: not set')
+        self._update_file_info()
         self.total_map.view.clear()
         self.roi_map.view.clear()
         self.roi_spectrum.clear_spectrum()
@@ -681,6 +702,35 @@ class MainWindow(QMainWindow):
         self._render_point_spectrum()
         self._render_roi()
         self._update_metrics()
+    def _update_file_info(self) -> None:
+        if self.data is None:
+            self.file_name_label.setText('No file loaded')
+            self.file_path_label.setText('')
+            self.file_detail_label.setText('')
+            self.setWindowTitle('ODEMIS TIFF Analyser')
+            return
+        name = self.data.fullpath.name
+        parent = self.data.fullpath.parent
+        folder = str(parent)
+        short_folder = f'...\\{parent.name}' if parent.name else folder
+        rows, cols, bands = self.data.spectral_cube.shape
+        pixel = self.data.pixel_size_um
+        pixel_text = f'{pixel:.4g} \u00b5m/px' if pixel > 0 else 'no spatial calibration'
+        low = float(self.data.wavelengths.min())
+        high = float(self.data.wavelengths.max())
+        if self.data.axis_is_wavelength:
+            axis_text = f'{low:.1f}-{high:.1f} nm'
+        else:
+            axis_text = f'channels 0-{bands - 1}'
+        wrapped = name.replace('-', '-\u200b').replace('_', '_\u200b')
+        self.file_name_label.setText(wrapped)
+        self.file_path_label.setText(short_folder.replace('\\', '\\\u200b'))
+        self.file_path_label.setToolTip(folder)
+        self.file_detail_label.setText(
+            f'{rows} x {cols}, {bands} bands\n{axis_text}\n{pixel_text}')
+        self.file_name_label.setToolTip(name)
+        self.setWindowTitle(f'ODEMIS TIFF Analyser - {name}')
+
     def _show_empty_state(self) -> None:
         self.total_map.view.clear(
             'Open a TIFF from File - Import TIFF\n'
