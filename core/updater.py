@@ -43,14 +43,20 @@ def save_settings(data: dict) -> None:
         pass
 
 
+_SSL_CONTEXT = None
+
+
 def _ssl_context():
     """conda OpenSSL points at a missing cafile; borrow the Windows store."""
-    context = ssl.create_default_context()
-    try:
-        context.load_default_certs()
-    except Exception:
-        pass
-    return context
+    global _SSL_CONTEXT
+    if _SSL_CONTEXT is None:
+        context = ssl.create_default_context()
+        try:
+            context.load_default_certs()
+        except Exception:
+            pass
+        _SSL_CONTEXT = context
+    return _SSL_CONTEXT
 
 
 def parse_version(text: str) -> tuple:
@@ -81,18 +87,29 @@ def find_asset(release: dict) -> str | None:
     return None
 
 
-def latest_tag_by_redirect(timeout: float = 8.0) -> str | None:
+def latest_tag_by_redirect(timeout: float = 12.0, attempts: int = 3) -> str | None:
     """Read the tag from the /releases/latest redirect, sparing the API quota."""
-    request = urllib.request.Request(
-        RELEASES_PAGE,
-        method='HEAD',
-        headers={'User-Agent': USER_AGENT},
-    )
-    with urllib.request.urlopen(request, timeout=timeout,
-                                context=_ssl_context()) as response:
-        final = response.geturl()
-    tail = final.rstrip('/').rsplit('/', 1)[-1]
-    return tail or None
+    failure = None
+    for index in range(attempts):
+        try:
+            request = urllib.request.Request(
+                RELEASES_PAGE,
+                method='HEAD',
+                headers={'User-Agent': USER_AGENT},
+            )
+            with urllib.request.urlopen(request, timeout=timeout,
+                                        context=_ssl_context()) as response:
+                final = response.geturl()
+            tail = final.rstrip('/').rsplit('/', 1)[-1]
+            if tail:
+                return tail
+        except Exception as error:
+            failure = error
+            if index < attempts - 1:
+                time.sleep(0.6 * (index + 1))
+    if failure is not None:
+        raise failure
+    return None
 
 
 def asset_url(tag: str) -> str:
