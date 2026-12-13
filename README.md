@@ -244,7 +244,9 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 宁可显示像素，也不给一个看起来合理却错误的物理长度。
 
-### 10.1 导出图片预设
+**切到 SEM 层时**（Display Mode 选 `SEM Survey` / `SEM Concurrent` / `Composited Preview`），地图上的 ROI 框、像素标记、扫描线和标尺都会收起，拾取同时关闭——SEM 是 512×384 的巡视图，光谱是 75×75，两套网格叠在一起只会误导。已量好的标尺不会丢，切回 `CL Band Intensity` 立刻重新显示，右侧 Measurement 列表里也一直在。
+
+### 8.1 导出图片预设
 
 **Image Preset → Edit preset...** 打开预设对话框，设定一次、长期生效：
 
@@ -413,9 +415,25 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 既然已经适配 ODEMIS，不再单独提供「仅光谱页」的裁剪导出；真只要数值时用光谱的 CSV 导出更方便。
 
-写出的 OME-TIFF 与源文件同构：4 个 TIFF 序列、`SubFileType`、LZW 压缩、每通道 `EmissionWavelength`、`TiffData` 的 `FirstC` 与 `Plane` 位置。
+写出的 OME-TIFF 与源文件同构：4 个 TIFF 序列、`SubFileType`、LZW 压缩、每通道 `EmissionWavelength`、`TiffData` 的 `FirstC` 与 `PlaneCount` 全部对齐。
+
+**每一层都保留自己的物理尺寸和位置。** ODEMIS 的这份数据里，预览图和 SEM 巡视图是 512×384、0.0136 µm/px（视场 6.98 × 5.24 µm），光谱是 75×75、0.0200 µm/px（视场 1.50 × 1.50 µm）——两套尺度本来就不一样，导出后仍按各自的值写入 `PhysicalSizeX/Y` 和 `PositionX/Y`。所以在 ODEMIS 里打开时，光谱叠加块相对 SEM 背景的大小和位置与原始采集一致。
+
+这一点对裁剪导出同样成立：光谱栈保持原网格，只在 ROI 外置 0，几何关系不动。ane` 位置。
 
 导出下拉执行后自动回到占位项，所以**可以连续重复导出**。
+
+### 10.1 自动更新
+
+启动几秒后会自动查一次新版本，有就弹窗：
+
+| 按钮 | 作用 |
+| --- | --- |
+| **Download and install** | 下载安装包，静默安装完成后自动重启到新版本 |
+| **Later** | 关掉提示；勾上 `Do not remind me for` 并可选择一周或一个月内不再打扰 |
+
+卸载程序随安装一起更新，不会在安装目录留下旧东西。想手动查一次用 `Help → Check for updates`。
+
 ### 11. 特殊数据
 
 **角分辨（AR）**：页名为 `Angle-resolved` 的文件自动识别。这类文件**没有波长标定**（`Spectrograph/@wavelength` 为 `0.0`），软件用**通道序号**（1…N）作轴并明确标注，绝不编造 400–800 nm。峰值图改名 **Peak Channel**，用非波长色图。
@@ -564,6 +582,8 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 Both maps can be measured. A drag on the ROI map converts its local coordinates to full-image ones before storing, so the same ruler sits at its full-image position on the main map and at its local position on the ROI map - and only rulers lying entirely inside the ROI are drawn there.
 
 Distance uses the pixel size: `length = sqrt(dRow^2 + dCol^2) * pixel size`. On 6 kV data (0.02 µm/px) 30 pixels read 600 nm.
+
+**Switching to an SEM layer** (`SEM Survey`, `SEM Concurrent` or `Composited Preview` in Display Mode) puts the ROI box, the pixel marker, the scan line and the rulers away and turns picking off - the survey is 512×384 while the spectrum is 75×75, and overlaying one grid on the other only misleads. Rulers are not lost: they reappear the moment you switch back to `CL Band Intensity`, and the Measurement list always keeps them.
 
 **The pixel size comes from the file**: `PhysicalSizeX` in the OME-XML of page 0. Nothing is guessed and no default is substituted.
 
@@ -804,6 +824,22 @@ Now that ODEMIS is supported there is no separate spectral-pages-only crop; reac
 The written OME-TIFF mirrors the source: four series, `SubFileType`, LZW, one `EmissionWavelength` per channel, plus `TiffData` `FirstC` and `Plane` positions.
 
 The dropdown resets after use, so **repeated exports work without reselecting**.
+
+**Every layer keeps its own physical size and position.** In this ODEMIS data the preview and the SEM survey are 512×384 at 0.0136 µm/px (a 6.98 × 5.24 µm field) while the spectrum is 75×75 at 0.0200 µm/px (1.50 × 1.50 µm) - two different scales by design. The export writes each layer's own `PhysicalSizeX/Y` and `PositionX/Y`, so the spectrum block lands over the SEM background at the size and offset it had during acquisition.
+
+That holds for the cropped export too: the spectrum stays on the source grid with only the outside zeroed, leaving the geometry untouched.
+
+### Updating
+
+The app checks for a new release a few seconds after launch and offers to install it:
+
+| Control | Effect |
+| --- | --- |
+| **Download and install** | downloads the installer, runs it silently and relaunches the app |
+| **Later** | closes the prompt; tick `Do not remind me for` and pick a week or a month to stay quiet |
+
+The uninstaller is refreshed as part of the install, so nothing old is left behind. `Help → Check for updates` runs the check again on demand.
+
 ### Special data
 
 **Angle-resolved (AR)**: files whose pages are named `Angle-resolved` are recognised automatically. They carry **no wavelength calibration** (`Spectrograph/@wavelength` is `0.0`), so the app uses the **spectral channel index** (1..N) and labels it explicitly rather than inventing a 400-800 nm range. Peak maps become **Peak Channel** with a non-wavelength colormap.
