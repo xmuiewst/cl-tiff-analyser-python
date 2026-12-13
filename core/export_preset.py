@@ -244,9 +244,80 @@ def apply_to_figure(figure, preset: dict | None = None) -> str:
     return face
 
 
+def _snapshot_figure(figure) -> dict:
+    snapshot = {'face': figure.get_facecolor(), 'dpi': figure.get_dpi(), 'axes': []}
+    for axes in figure.axes:
+        entry = {
+            'face': axes.get_facecolor(),
+            'title': (axes.title.get_color(), axes.title.get_fontsize(),
+                      axes.title.get_fontweight(), axes.title.get_fontfamily()),
+            'spines': {key: spine.get_edgecolor()
+                       for key, spine in axes.spines.items()},
+            'xgrid': any(line.get_visible() for line in axes.get_xgridlines()),
+            'ygrid': any(line.get_visible() for line in axes.get_ygridlines()),
+            'axis': [],
+        }
+        for axis in (axes.xaxis, axes.yaxis):
+            offset = axis.get_offset_text()
+            entry['axis'].append({
+                'label': (axis.label.get_color(), axis.label.get_fontsize(),
+                          axis.label.get_fontweight(),
+                          axis.label.get_fontfamily()),
+                'ticks': [(tick.get_color(), tick.get_fontsize(),
+                           tick.get_fontweight(), tick.get_fontfamily())
+                          for tick in axis.get_ticklabels()],
+                'offset': (offset.get_color(), offset.get_fontsize(),
+                           offset.get_fontweight()),
+            })
+        snapshot['axes'].append(entry)
+    return snapshot
+
+
+def _restore_figure(figure, snapshot: dict) -> None:
+    figure.set_facecolor(snapshot['face'])
+    figure.set_dpi(snapshot.get('dpi', figure.get_dpi()))
+    for axes, entry in zip(figure.axes, snapshot['axes']):
+        axes.set_facecolor(entry['face'])
+        color, size, weight, family = entry['title']
+        axes.title.set_color(color)
+        axes.title.set_fontsize(size)
+        axes.title.set_fontweight(weight)
+        axes.title.set_fontfamily(family)
+        for axis, values in zip((axes.xaxis, axes.yaxis), entry['axis']):
+            color, size, weight, family = values['label']
+            axis.label.set_color(color)
+            axis.label.set_fontsize(size)
+            axis.label.set_fontweight(weight)
+            axis.label.set_fontfamily(family)
+            for tick, tick_values in zip(axis.get_ticklabels(), values['ticks']):
+                tick.set_color(tick_values[0])
+                tick.set_fontsize(tick_values[1])
+                tick.set_fontweight(tick_values[2])
+                tick.set_fontfamily(tick_values[3])
+            offset = axis.get_offset_text()
+            offset.set_color(values['offset'][0])
+            offset.set_fontsize(values['offset'][1])
+            offset.set_fontweight(values['offset'][2])
+        for key, edge in entry['spines'].items():
+            if key in axes.spines:
+                axes.spines[key].set_edgecolor(edge)
+        axes.xaxis.grid(entry['xgrid'])
+        axes.yaxis.grid(entry['ygrid'])
+
+
 def save_figure(figure, path, preset: dict | None = None) -> None:
-    """Apply the preset and write the figure at its resolution."""
+    """Restyle, write, then put the figure back the way it was."""
     preset = preset or load()
-    face = apply_to_figure(figure, preset)
-    figure.savefig(path, dpi=preset.get('dpi', 300), facecolor=face,
-                   bbox_inches='tight', transparent=(face == 'none'))
+    snapshot = _snapshot_figure(figure)
+    try:
+        face = apply_to_figure(figure, preset)
+        figure.savefig(path, dpi=preset.get('dpi', 300), facecolor=face,
+                       bbox_inches='tight', transparent=(face == 'none'))
+    finally:
+        _restore_figure(figure, snapshot)
+        canvas = getattr(figure, 'canvas', None)
+        if canvas is not None:
+            try:
+                canvas.draw_idle()
+            except Exception:
+                pass
