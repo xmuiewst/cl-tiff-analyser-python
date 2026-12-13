@@ -55,17 +55,24 @@ class SpectrumPanel(QWidget):
         if caption:
             self._caption = caption
         self._render()
-    def clear_spectrum(self) -> None:
+    def clear_spectrum(self, placeholder: str = 'No data') -> None:
         self._wavelengths = None
         self._intensities = None
         self._raw = None
         axes = self.canvas.axes
-        axes.set_title('No data', color=plot_accent())
+        axes.clear()
+        axes.set_axis_off()
+        axes.set_title('')
+        axes.text(0.5, 0.5, placeholder, ha='center', va='center',
+                  transform=axes.transAxes, color=plot_raw(), fontsize=11,
+                  wrap=True)
         self.canvas.redraw()
     def _render(self) -> None:
         if self._wavelengths is None or self._intensities is None:
             return
         axes = self.canvas.axes
+        if not axes.axison:
+            axes.set_axis_on()
         if self._fit_mode:
             self._render_fit(axes)
         else:

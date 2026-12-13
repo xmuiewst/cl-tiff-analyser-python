@@ -79,7 +79,7 @@ class ImageView(QWidget):
 
     def set_colour_bar_visible(self, on: bool) -> None:
         self._show_bar = on
-    def clear(self) -> None:
+    def clear(self, placeholder: str = '') -> None:
         self._pixmap = None
         self._shape = (0, 0)
         self._marker = None
@@ -87,6 +87,10 @@ class ImageView(QWidget):
         self._pending_corner = None
         self._scan_line = None
         self._label.clear()
+        if placeholder:
+            self._label.setText(placeholder)
+            self._label.setStyleSheet(
+                'color: palette(mid); font-size: 11pt; padding: 20px;')
     def set_roi(self, bounds) -> None:
         if bounds is None:
             self._roi = None

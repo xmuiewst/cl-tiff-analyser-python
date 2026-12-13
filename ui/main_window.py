@@ -67,6 +67,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._build_menu()
         self._connect_signals()
+        self._show_empty_state()
 
     def _open_url(self, url: str) -> None:
         from PyQt6.QtCore import QUrl
@@ -402,11 +403,24 @@ class MainWindow(QMainWindow):
 
     def _refresh_all(self) -> None:
         if self.data is None:
+            self._show_empty_state()
             return
         self._render_total()
         self._render_point_spectrum()
         self._render_roi()
         self._update_metrics()
+    def _show_empty_state(self) -> None:
+        self.total_map.view.clear(
+            'Open a TIFF from File - Import TIFF\n'
+            'to see the intensity map here')
+        self.total_spectrum.clear_spectrum(
+            'Click a pixel on the map to see its spectrum')
+        self.roi_map.view.clear(
+            'Press Select ROI, then click two opposite\n'
+            'corners on the main map to frame a region')
+        self.roi_spectrum.clear_spectrum(
+            'Frame an ROI to see its average spectrum')
+
     def _render_total(self) -> None:
         if self.data is None:
             return
@@ -531,9 +545,14 @@ class MainWindow(QMainWindow):
                           self.total_colormap, 'Layer not available in this file', 'counts')
     def _render_roi(self, refresh_spectrum: bool = True) -> None:
         if self.data is None or len(self.roi_points) != 2:
-            self.roi_map.view.clear()
+            hint = ('Import a TIFF, then press Select ROI\n'
+                    'and click two opposite corners on the main map') \
+                if self.data is None else \
+                ('Press Select ROI, then click two opposite\n'
+                 'corners on the main map to frame a region')
+            self.roi_map.view.clear(hint)
             self.roi_map.title_label.setText('ROI Mapping')
-            self.roi_spectrum.clear_spectrum()
+            self.roi_spectrum.clear_spectrum('Frame an ROI to see its average spectrum')
             return
         cube = self._working_cube()
         bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
