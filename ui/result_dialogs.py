@@ -1,9 +1,10 @@
 from __future__ import annotations
+from pathlib import Path
 import numpy as np
-from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QPlainTextEdit,
-                             QPushButton, QVBoxLayout)
+from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QMessageBox,
+                             QPlainTextEdit, QPushButton, QVBoxLayout)
 from core.fitting import fit_multi_peak
-from .theme import PLOT_ACCENT, PLOT_RAW
+from .theme import plot_accent, plot_raw
 from .widgets import PlotCanvas
 
 def _decode_axis_label(axis_label: str) -> tuple[str, str]:
@@ -29,8 +30,8 @@ class RoiAverageDialog(QDialog):
         axes = self.canvas.axes
         axes.fill_between(x, np.asarray(min_spectrum, dtype=float),
                           np.asarray(max_spectrum, dtype=float),
-                          color=PLOT_RAW, alpha=0.25, label='min-max band')
-        axes.plot(x, y, color=PLOT_ACCENT, linewidth=1.8, label='ROI mean')
+                          color=plot_raw(), alpha=0.25, label='min-max band')
+        axes.plot(x, y, color=plot_accent(), linewidth=1.8, label='ROI mean')
         fit = fit_multi_peak(x, y, 'gaussian', 4)
         lines: list[str] = [f'ROI {bounds.rows} x {bounds.cols} px',
                             f'Bands: {len(x)}',
@@ -70,7 +71,7 @@ class RoiAverageDialog(QDialog):
                              f'FWHM {peak.fwhm:.1f} nm, amp {peak.amplitude:.0f}')
             lines.insert(3, f'Fit: {len(fit.peaks)} peaks, R2 {fit.rsquare:.4f}')
             axes.set_title(f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}',
-                           color=PLOT_ACCENT)
+                           color=plot_accent())
         else:
             lines.insert(3, 'Fit failed for this spectrum.')
             axes.set_title('Fit failed', color='#ff8a8a')
@@ -120,10 +121,10 @@ class LineScanDialog(QDialog):
         axis = profile['axis']
         trace_canvas = PlotCanvas(self, height=260)
         axes = trace_canvas.axes
-        axes.plot(distance, profile['total'], color=PLOT_ACCENT, linewidth=1.6)
+        axes.plot(distance, profile['total'], color=plot_accent(), linewidth=1.6)
         axes.set_xlabel('Distance (nm)')
         axes.set_ylabel('Integrated intensity')
-        axes.set_title('Intensity along the line', color=PLOT_ACCENT)
+        axes.set_title('Intensity along the line', color=plot_accent())
         trace_canvas.redraw()
         layout.addWidget(trace_canvas, 2)
         peak_canvas = PlotCanvas(self, height=260)
@@ -134,7 +135,7 @@ class LineScanDialog(QDialog):
                    label='centroid')
         axes2.set_xlabel('Distance (nm)')
         axes2.set_ylabel(profile['axis_label'])
-        axes2.set_title('Peak and centroid drift', color=PLOT_ACCENT)
+        axes2.set_title('Peak and centroid drift', color=plot_accent())
         axes2.legend(loc='best', fontsize=8)
         peak_canvas.redraw()
         layout.addWidget(peak_canvas, 2)
@@ -144,7 +145,7 @@ class LineScanDialog(QDialog):
                                 shading='auto', cmap='turbo')
         axes3.set_xlabel('Distance (nm)')
         axes3.set_ylabel(profile['axis_label'])
-        axes3.set_title('Spectral waterfall', color=PLOT_ACCENT)
+        axes3.set_title('Spectral waterfall', color=plot_accent())
         water_canvas.figure.colorbar(mesh, ax=axes3, label='Intensity')
         water_canvas.redraw()
         layout.addWidget(water_canvas, 3)
@@ -158,9 +159,24 @@ class LineScanDialog(QDialog):
     def _save(self) -> None:
         from PyQt6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getSaveFileName(
-            self, 'Save line scan', 'line_scan.png',
-            'PNG (*.png);;PDF (*.pdf)')
+            self, 'Save line scan figures', 'line_scan.png',
+            'PNG (*.png);;PDF (*.pdf);;TIFF (*.tif)')
         if not path:
             return
-        figure = self._canvases[0].figure
-        figure.savefig(path, dpi=300, facecolor=figure.get_facecolor())
+        base = Path(path)
+        suffix = base.suffix or '.png'
+        labels = ('intensity', 'peak_centroid', 'waterfall')
+        saved = []
+        for canvas, label in zip(self._canvases, labels):
+            figure = canvas.figure
+            target = base.with_name(f'{base.stem}_{label}{suffix}')
+            try:
+                figure.savefig(target, dpi=300, facecolor=figure.get_facecolor())
+            except Exception as error:
+                QMessageBox.critical(self, 'Save failed', f'{target.name}: {error}')
+                return
+            saved.append(target.name)
+        QMessageBox.information(
+            self, 'Saved',
+            f'{len(saved)} figures written next to {base.name}:\n\n' +
+            chr(10).join(saved))

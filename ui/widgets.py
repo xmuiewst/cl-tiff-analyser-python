@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib import colormaps
 from matplotlib.figure import Figure
-from .theme import PLOT_BACKGROUND
+from .theme import plot_background
 
 _LUT_CACHE: dict[str, np.ndarray] = {}
 
@@ -148,7 +148,7 @@ class ImageView(QWidget):
         self._origin = QPointF((usable.width() - scaled.width()) / 2.0,
                                (usable.height() - scaled.height()) / 2.0)
         canvas = QPixmap(label_size)
-        canvas.fill(QColor(PLOT_BACKGROUND))
+        canvas.fill(QColor(plot_background()))
         painter = QPainter(canvas)
         painter.drawPixmap(int(self._origin.x()), int(self._origin.y()), scaled)
         sx = scaled.width() / max(1, self._shape[1])
@@ -255,7 +255,7 @@ class ImageView(QWidget):
 
 class PlotCanvas(FigureCanvasQTAgg):
     def __init__(self, parent=None, height: int = 240):
-        self._figure = Figure(figsize=(5, 3), dpi=100, facecolor=PLOT_BACKGROUND)
+        self._figure = Figure(figsize=(5, 3), dpi=100, facecolor=plot_background())
         super().__init__(self._figure)
         self.setParent(parent)
         self.setMinimumHeight(height)
@@ -265,6 +265,7 @@ class PlotCanvas(FigureCanvasQTAgg):
         self._figure.clear()
         return self._figure.add_subplot(111)
     def redraw(self) -> None:
+        self._figure.set_facecolor(plot_background())
         self._figure.tight_layout()
         self.draw_idle()
 

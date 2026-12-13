@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
 from core.fitting import fit_multi_peak
 from core.geometry import clamp_bounds, crop_cube
 from core.trends import fit_by_kind
-from .theme import PLOT_ACCENT
+from .theme import plot_accent
 from .widgets import PlotCanvas
 FIT_KINDS = [
     ('varshni', 'Varshni (E vs T)'),
@@ -93,7 +93,7 @@ class TrendDialog(QDialog):
         lines: list[str] = [f'Points: {len(self.points)}', '']
         if not self.points:
             axes.set_title('No points yet - set an excitation and press Add current ROI',
-                           color=PLOT_ACCENT)
+                           color=plot_accent())
             axes.set_xlabel('Excitation')
             axes.set_ylabel('Peak energy (eV)')
             self.canvas.redraw()
@@ -107,7 +107,7 @@ class TrendDialog(QDialog):
         fwhm_nm = array[:, 2]
         energy = array[:, 3]
         intensity = array[:, 4]
-        axes.plot(x_values, energy, 'o', markersize=7, color=PLOT_ACCENT,
+        axes.plot(x_values, energy, 'o', markersize=7, color=plot_accent(),
                   label='measured')
         kind = self.fit_combo.currentData()
         fit = fit_by_kind(x_values, energy, kind)
@@ -142,7 +142,7 @@ class TrendDialog(QDialog):
         else:
             axes.set_xlabel('Excitation (V or K)')
             axes.set_ylabel('Peak energy (eV)')
-        axes.set_title(f'Trend fit ({len(self.points)} points)', color=PLOT_ACCENT)
+        axes.set_title(f'Trend fit ({len(self.points)} points)', color=plot_accent())
         axes.legend(loc='best', fontsize=8)
         lines.append('')
         lines.append('Measurements:')

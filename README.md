@@ -628,6 +628,18 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 - Angle-resolved files carry no wavelength calibration, so the channel index is used and labelled as such. No wavelength axis is ever invented.
 
 
+
+### Theme
+
+**View → Theme** switches the colour scheme:
+
+| Option | Meaning |
+| --- | --- |
+| Dark | dark, the default |
+| Light | light, better for projectors and print |
+| Follow system | tracks the Windows dark/light setting and updates live |
+
+The choice is stored in `%APPDATA%\ODEMIS-Analyser\settings.json` and reused next launch. Widgets, plot backgrounds and tick colours all change together.
 ### Parameter reference
 
 Every control in the interface and what it actually changes.

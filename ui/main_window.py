@@ -2,6 +2,7 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout,
                              QGroupBox, QHBoxLayout, QLabel, QMainWindow,
                              QMessageBox, QProgressDialog, QPushButton, QSlider,
@@ -19,6 +20,7 @@ from .result_dialogs import LineScanDialog, RoiAverageDialog
 from .map_panel import MapPanel
 from .spectrum_panel import SpectrumPanel
 from .trend_dialog import TrendDialog
+from . import theme
 from .widgets import MetricLabel
 DISPLAY_MODES = [
     ('clband', 'CL Band Intensity'),
@@ -62,7 +64,43 @@ class MainWindow(QMainWindow):
         self._band_timer.setInterval(16)
         self._band_timer.timeout.connect(self._refresh_band_maps)
         self._build_ui()
+        self._build_menu()
         self._connect_signals()
+
+    def _build_menu(self) -> None:
+        bar = self.menuBar()
+        view = bar.addMenu('&View')
+        sub = view.addMenu('Theme')
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        current = theme.saved_theme()
+        for key, label in (('dark', 'Dark'), ('light', 'Light'),
+                           (theme.THEME_FOLLOW, 'Follow system')):
+            action = QAction(label, self, checkable=True)
+            action.setChecked(key == current)
+            action.triggered.connect(lambda _checked, k=key: self._apply_theme(k))
+            group.addAction(action)
+            sub.addAction(action)
+        view.addSeparator()
+        quit_action = QAction('Quit', self)
+        quit_action.triggered.connect(self.close)
+        view.addAction(quit_action)
+
+    def _apply_theme(self, name: str) -> None:
+        theme.set_theme(name)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(theme.build_stylesheet(name))
+        self._repaint_theme()
+        self._status(f'Theme: {name}')
+
+    def _repaint_theme(self) -> None:
+        for panel in (self.total_map, self.roi_map):
+            panel.view.update()
+        for panel in (self.total_spectrum, self.roi_spectrum):
+            panel.canvas.redraw()
+        if self.data is not None:
+            self._refresh_all()
 
     def _build_ui(self) -> None:
         central = QWidget()

@@ -3,7 +3,7 @@ import numpy as np
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from core.fitting import fit_multi_peak
-from .theme import PLOT_ACCENT, PLOT_RAW
+from .theme import plot_accent, plot_raw
 from .widgets import PlotCanvas
 SPECTRUM_EXPORT_OPTIONS = [
     ('none', '-- Export --'),
@@ -70,7 +70,7 @@ class SpectrumPanel(QWidget):
         self._intensities = None
         self._raw = None
         axes = self.canvas.axes
-        axes.set_title('No data', color=PLOT_ACCENT)
+        axes.set_title('No data', color=plot_accent())
         self.canvas.redraw()
     def _render(self) -> None:
         if self._wavelengths is None or self._intensities is None:
@@ -80,11 +80,11 @@ class SpectrumPanel(QWidget):
             self._render_fit(axes)
         else:
             if self._raw is not None:
-                axes.plot(self._raw[0], self._raw[1], ':', color=PLOT_RAW,
+                axes.plot(self._raw[0], self._raw[1], ':', color=plot_raw(),
                           linewidth=1.2, label='Raw (before processing)')
-            axes.plot(self._wavelengths, self._intensities, color=PLOT_ACCENT,
+            axes.plot(self._wavelengths, self._intensities, color=plot_accent(),
                       linewidth=1.8, label='Processed' if self._raw is not None else 'Measured')
-            axes.set_title(self._caption, color=PLOT_ACCENT)
+            axes.set_title(self._caption, color=plot_accent())
             axes.legend(loc='best', fontsize=8)
         axes.set_xlabel('Wavelength (nm)')
         axes.set_ylabel('Intensity')
@@ -93,7 +93,7 @@ class SpectrumPanel(QWidget):
     def _render_fit(self, axes) -> None:
         fit = fit_multi_peak(self._wavelengths, self._intensities, 'gaussian',
                              self._max_peaks)
-        axes.plot(self._wavelengths, self._intensities, color=PLOT_ACCENT,
+        axes.plot(self._wavelengths, self._intensities, color=plot_accent(),
                   linewidth=1.8, label='Measured')
         if not fit.valid:
             axes.set_title('Fit failed for this spectrum', color='#ff8a8a')
@@ -135,7 +135,7 @@ class SpectrumPanel(QWidget):
                           fontsize=7, color=colour, ha='center', va='bottom',
                           bbox=dict(boxstyle='round,pad=0.2', facecolor='#0b1016',
                                     edgecolor=colour, alpha=0.85))
-        axes.set_title(f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}', color=PLOT_ACCENT)
+        axes.set_title(f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}', color=plot_accent())
         axes.legend(loc='upper right', fontsize=7)
     def _on_click(self, event) -> None:
         if self._wavelengths is None:

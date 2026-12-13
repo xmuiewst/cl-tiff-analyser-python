@@ -7,10 +7,10 @@ from pathlib import Path
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox
-from ui import APP_STYLESHEET, apply_dark_plot_style
+from ui import theme
 from ui.main_window import MainWindow
 
-APP_VERSION = '1.2'
+APP_VERSION = '1.3'
 
 CHECKS: list = []
 
@@ -144,6 +144,16 @@ def _run_selftest() -> int:
     QMessageBox.information(None, 'Self test', text)
     return 0 if all(ok for _, ok, _ in results) else 1
 
+def _on_scheme_change(window) -> None:
+    if theme.saved_theme() != theme.THEME_FOLLOW:
+        return
+    theme.apply_plot_style(theme.THEME_FOLLOW)
+    app = QApplication.instance()
+    if app is not None:
+        app.setStyleSheet(theme.build_stylesheet(theme.THEME_FOLLOW))
+    window._repaint_theme()
+
+
 def _check_updates(window) -> None:
     found: list = []
     def worker():
@@ -179,12 +189,15 @@ def main() -> int:
     if icon:
         app.setWindowIcon(QIcon(icon))
     app.setStyle('Fusion')
-    app.setStyleSheet(APP_STYLESHEET)
-    apply_dark_plot_style()
+    chosen = theme.saved_theme()
+    theme.apply_plot_style(chosen)
+    app.setStyleSheet(theme.build_stylesheet(chosen))
     window = MainWindow()
     if icon:
         window.setWindowIcon(QIcon(icon))
     window.show()
+    app.styleHints().colorSchemeChanged.connect(
+        lambda _scheme: _on_scheme_change(window))
     QTimer.singleShot(2500, lambda: _check_updates(window))
     return app.exec()
 
