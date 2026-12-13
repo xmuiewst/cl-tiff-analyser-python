@@ -93,7 +93,7 @@ class MainWindow(QMainWindow):
             f'<b>ODEMIS TIFF Analyser</b><br>Version {version}<br><br>'
             'Reads, explores, analyses and writes back ODEMIS / Delmic SPARC<br>'
             'cathodoluminescence spectral TIFF files.<br><br>'
-            'Author: 王森童 (Wang Sentong), Xiamen University<br>'
+            'Author: Wang Sentong, Xiamen University<br>'
             'MIT licence. Built with PyQt6, numpy, scipy, tifffile and matplotlib.')
 
     def _toggle_colourbar(self, on: bool) -> None:

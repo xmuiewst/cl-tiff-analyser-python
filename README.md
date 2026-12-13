@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="assets/icon-256.png" width="96" alt="ODEMIS TIFF Analyser">
 </p>
 
@@ -462,7 +462,7 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 3. **波段滑块只对两个映射生效**。`Intensity` 和 `Ratio` 会跟着变，其余五个永远用全波段。所以拖滑块时看到其它图不动是正常的。
 ### 16. 作者与许可
 
-作者：**王森童**（Wang Sentong），厦门大学。
+作者：**Wang Sentong**，厦门大学。
 
 ### 16.1 许可
 
