@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import APP_STYLESHEET, apply_dark_plot_style
 from ui.main_window import MainWindow
 
-APP_VERSION = '1.0'
+APP_VERSION = '1.1'
 
 def _icon_path() -> str | None:
     base = Path(sys._MEIPASS) if hasattr(sys, '_MEIPASS') else Path(__file__).resolve().parent
@@ -50,19 +50,11 @@ def _check_updates(window) -> None:
             return
         if not found:
             return
-        tag, url = found[0]
-        answer = QMessageBox.question(
-            window, 'Update available',
-            f'A newer release {tag} is available.\n\n'
-            f'Current version {APP_VERSION}.\n\n'
-            'Open the download page?',
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
-            from PyQt6.QtGui import QDesktopServices
-            from PyQt6.QtCore import QUrl
-            QDesktopServices.openUrl(QUrl(url))
+        from ui.update_dialog import UpdateDialog
+        dialog = UpdateDialog(found[0], APP_VERSION, window)
+        dialog.exec()
+        if dialog.updated:
+            QApplication.instance().quit()
 
     QTimer.singleShot(400, poll)
 
