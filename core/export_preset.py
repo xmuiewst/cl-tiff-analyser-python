@@ -228,6 +228,12 @@ def apply_to_figure(figure, preset: dict | None = None) -> str:
                 tick.set_fontweight(weight)
                 if family:
                     tick.set_fontfamily(family)
+            offset = axis.get_offset_text()
+            if offset is not None:
+                offset.set_color(foreground)
+                offset.set_fontsize(tick_size)
+                if family:
+                    offset.set_fontfamily(family)
         for spine in axes.spines.values():
             spine.set_color(foreground)
         if preset.get('grid'):

@@ -121,6 +121,7 @@ class ImageView(QWidget):
         self._redraw()
     def set_marker(self, row: int | None, col: int | None) -> None:
         self._marker = None if row is None else (row, col)
+        self._redraw()
 
     def set_measures(self, items) -> None:
         self._measures = list(items)

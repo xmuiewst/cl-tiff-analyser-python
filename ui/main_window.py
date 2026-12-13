@@ -124,9 +124,22 @@ class MainWindow(QMainWindow):
         self.roi_map.view.set_pick_mode('measure')
         self._status('Measure: drag across the feature')
 
-    def _measure_completed(self, r0: int, c0: int, r1: int, c1: int) -> None:
+    def _measure_completed(self, r0: int, c0: int, r1: int, c1: int,
+                           source: str = 'total') -> None:
         if self.data is None:
             return
+        if source == 'roi':
+            if len(self.roi_points) != 2:
+                return
+            cube = self._working_cube()
+            bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
+                                  cube.shape[0], cube.shape[1])
+            if not bounds.valid:
+                return
+            r0 = bounds.row_start + r0 - 1
+            c0 = bounds.col_start + c0 - 1
+            r1 = bounds.row_start + r1 - 1
+            c1 = bounds.col_start + c1 - 1
         pixel = self.data.pixel_size_um
         calibrated = pixel > 0
         d_row = float(r1 - r0)
@@ -154,7 +167,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_measures(self) -> None:
         self.total_map.view.set_measures(self.measures)
-        self.roi_map.view.set_measures([])
+        self.roi_map.view.set_measures(self._roi_local_measures())
         while self.measure_list.count():
             item = self.measure_list.takeAt(0)
             widget = item.widget()
@@ -187,6 +200,25 @@ class MainWindow(QMainWindow):
             remove.clicked.connect(lambda _=False, i=index: self._remove_measure(i))
             row_layout.addWidget(remove)
             self.measure_list.addWidget(row)
+
+    def _roi_local_measures(self) -> list:
+        if self.data is None or len(self.roi_points) != 2:
+            return []
+        cube = self._working_cube()
+        bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
+                              cube.shape[0], cube.shape[1])
+        if not bounds.valid:
+            return []
+        out = []
+        for item in self.measures:
+            (r0, c0), (r1, c1) = item['start'], item['end']
+            local = ((r0 - bounds.row_start + 1, c0 - bounds.col_start + 1),
+                     (r1 - bounds.row_start + 1, c1 - bounds.col_start + 1))
+            inside = all(1 <= r <= bounds.rows and 1 <= c <= bounds.cols
+                         for r, c in local)
+            if inside:
+                out.append({**item, 'start': local[0], 'end': local[1]})
+        return out
 
     def _remove_measure(self, index: int) -> None:
         if 0 <= index < len(self.measures):
@@ -546,8 +578,10 @@ class MainWindow(QMainWindow):
         self.roi_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'roi'))
         self.total_map.activated.connect(lambda: self._set_selected_area('total_map'))
         self.roi_map.activated.connect(lambda: self._set_selected_area('roi_map'))
-        self.total_map.measureCompleted.connect(self._measure_completed)
-        self.roi_map.measureCompleted.connect(self._measure_completed)
+        self.total_map.measureCompleted.connect(
+            lambda a, b, c, d: self._measure_completed(a, b, c, d, 'total'))
+        self.roi_map.measureCompleted.connect(
+            lambda a, b, c, d: self._measure_completed(a, b, c, d, 'roi'))
         self.total_spectrum.activated.connect(
             lambda: self._set_selected_area('total_spectrum'))
         self.roi_spectrum.activated.connect(
@@ -978,6 +1012,7 @@ class MainWindow(QMainWindow):
         row = max(1, min(cube.shape[0], row))
         col = max(1, min(cube.shape[1], col))
         self.selected_pixel = (row, col)
+        self.total_map.view.set_marker(row, col)
         self._render_point_spectrum()
         self._update_metrics()
     def _ensure_mapping_view(self) -> bool:
@@ -1347,6 +1382,13 @@ class MainWindow(QMainWindow):
                 label.set_color(foreground)
                 if family:
                     label.set_fontfamily(family)
+            for axis in (bar.ax.xaxis, bar.ax.yaxis):
+                offset = axis.get_offset_text()
+                if offset is not None:
+                    offset.set_color(foreground)
+                    offset.set_fontsize(max(4, font_size - 1))
+                    if family:
+                        offset.set_fontfamily(family)
             bar.outline.set_edgecolor(foreground)
         ax.set_facecolor(face)
         ax.set_xlabel('x (\u00b5m)', fontsize=font_size, fontweight=weight,
@@ -1356,6 +1398,13 @@ class MainWindow(QMainWindow):
         ax.set_title(caption or 'Mapping', fontsize=font_size + 1,
                      fontweight=weight, color=foreground, family=family or None)
         ax.tick_params(labelsize=max(4, font_size - 1), colors=foreground)
+        for axis in (ax.xaxis, ax.yaxis):
+            offset = axis.get_offset_text()
+            if offset is not None:
+                offset.set_color(foreground)
+                offset.set_fontsize(max(4, font_size - 1))
+                if family:
+                    offset.set_fontfamily(family)
         for label in list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
             label.set_fontweight(weight)
             if family:
