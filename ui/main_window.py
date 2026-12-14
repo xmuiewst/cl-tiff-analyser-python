@@ -1299,7 +1299,12 @@ class MainWindow(QMainWindow):
     def _edit_export_preset(self) -> None:
         from core import export_preset
         from .export_preset_dialog import ExportPresetDialog
-        dialog = ExportPresetDialog(export_preset.load(), self)
+        sample = None
+        payload = getattr(self.total_map, 'export_payload', None)
+        if payload is not None and self.data is not None:
+            sample = dict(payload)
+            sample['pixel_um'] = self.data.pixel_size_um
+        dialog = ExportPresetDialog(export_preset.load(), self, sample)
         if dialog.exec():
             export_preset.save(dialog.preset())
             self._status('Export image settings saved')

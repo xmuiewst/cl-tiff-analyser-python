@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.9.0] - 2026-12-13
+
+### Added
+
+- The preset preview renders the file you have open rather than a synthetic sample,
+  so the scale bar, rulers and colours appear exactly as they will be exported.
+- A nudge row beside Bar position shifts the scale bar in 2% steps, for images whose
+  proportions push it off the edge. The value is clamped so the bar stays in frame.
+
 ## [4.8.0] - 2026-12-13
 
 ### Fixed

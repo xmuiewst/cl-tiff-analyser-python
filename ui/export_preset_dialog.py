@@ -5,7 +5,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
                              QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                             QPushButton, QSpinBox, QVBoxLayout, QWidget)
+                             QHBoxLayout, QLabel, QPushButton, QSpinBox,
+                             QVBoxLayout, QWidget)
 
 from core import export_preset
 from .widgets import PlotCanvas
@@ -24,7 +25,7 @@ def _sample_values() -> np.ndarray:
 
 
 class ExportPresetDialog(QDialog):
-    def __init__(self, preset: dict, parent=None):
+    def __init__(self, preset: dict, parent=None, sample: dict | None = None):
         super().__init__(parent)
         self.setWindowTitle('Export image settings')
         self.resize(760, 620)
@@ -120,10 +121,35 @@ class ExportPresetDialog(QDialog):
             self.scale_position_combo.addItem(label, key)
         form.addRow('Bar position', self.scale_position_combo)
 
+        nudge_host = QWidget()
+        nudge_row = QHBoxLayout(nudge_host)
+        nudge_row.setContentsMargins(0, 0, 0, 0)
+        nudge_row.setSpacing(4)
+        self._offset = [0.0, 0.0]
+        self.nudge_label = QLabel('0, 0')
+        self.nudge_label.setObjectName('statusHint')
+        self.nudge_label.setMinimumWidth(64)
+        for text, delta, tip in (('←', (-0.02, 0.0), 'move left'),
+                                 ('→', (0.02, 0.0), 'move right'),
+                                 ('↑', (0.0, -0.02), 'move up'),
+                                 ('↓', (0.0, 0.02), 'move down')):
+            button = QPushButton(text)
+            button.setFixedWidth(30)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _=False, d=delta: self._nudge(*d))
+            nudge_row.addWidget(button)
+        nudge_row.addWidget(self.nudge_label)
+        reset_nudge = QPushButton('Center')
+        reset_nudge.clicked.connect(self._nudge_reset)
+        nudge_row.addWidget(reset_nudge)
+        nudge_row.addStretch(1)
+        form.addRow('Nudge bar', nudge_host)
+
         self.scale_colour_button = QPushButton('Bar colour')
         self.scale_colour_button.clicked.connect(self._pick_scale_colour)
         form.addRow('', self.scale_colour_button)
         self._scale_colour = ''
+        self._sample = sample
 
         self.scale_width_spin = QDoubleSpinBox()
         self.scale_width_spin.setRange(0.5, 20.0)
@@ -198,6 +224,9 @@ class ExportPresetDialog(QDialog):
         self.scale_position_combo.setCurrentIndex(max(0, index))
         self._scale_colour = str(bar.get('color') or '')
         self._update_scale_colour_button()
+        offset = bar.get('offset') or [0.0, 0.0]
+        self._offset = [float(offset[0]), float(offset[1])]
+        self._sync_nudge_label()
         self.scale_width_spin.setValue(float(bar.get('line_width', 2.0)))
         self.scale_font_spin.setValue(int(bar.get('font_size', 10)))
         ruler = preset.get('ruler') or {}
@@ -213,6 +242,21 @@ class ExportPresetDialog(QDialog):
             self.scale_colour_button.setText(f'Bar colour  {self._scale_colour}')
         else:
             self.scale_colour_button.setText('Bar colour  (follows text)')
+
+    def _nudge(self, dx: float, dy: float) -> None:
+        self._offset = [max(-0.45, min(0.45, self._offset[0] + dx)),
+                        max(-0.45, min(0.45, self._offset[1] + dy))]
+        self._sync_nudge_label()
+        self._refresh_preview()
+
+    def _nudge_reset(self) -> None:
+        self._offset = [0.0, 0.0]
+        self._sync_nudge_label()
+        self._refresh_preview()
+
+    def _sync_nudge_label(self) -> None:
+        self.nudge_label.setText(
+            f'{self._offset[0] * 100:+.0f}%, {self._offset[1] * 100:+.0f}%')
 
     def _update_ruler_colour_button(self) -> None:
         if self._ruler_colour:
@@ -290,6 +334,7 @@ class ExportPresetDialog(QDialog):
                 'line_width': float(self.scale_width_spin.value()),
                 'font_size': self.scale_font_spin.value(),
                 'backdrop': self.scale_backdrop_check.isChecked(),
+                'offset': [float(self._offset[0]), float(self._offset[1])],
             },
             'ruler': {
                 'enabled': self.ruler_check.isChecked(),
@@ -309,8 +354,32 @@ class ExportPresetDialog(QDialog):
         fig.set_facecolor(background if background != 'none' else 'none')
         axes = fig.add_subplot(111)
         axes.set_facecolor('none' if preset.get('transparent') else background)
-        data = _sample_values()
-        image = axes.imshow(data, cmap='viridis', interpolation='nearest')
+        if self._sample is not None:
+            real = np.asarray(self._sample.get('values'), dtype=float)
+            if not np.isfinite(real).all():
+                real = np.nan_to_num(real, nan=0.0, posinf=0.0, neginf=0.0)
+            data = real if real.ndim == 2 else _sample_values()
+            caption = self._sample.get('caption') or 'Preview'
+            units = self._sample.get('units') or 'Intensity'
+            unit_name = 'µm'
+            limits = self._sample.get('range')
+            cmap_name = self._sample.get('colormap') or 'viridis'
+            cmap_name = 'viridis' if cmap_name == 'parula' else cmap_name
+            pixel = float(self._sample.get('pixel_um') or 0.0)
+        else:
+            data = _sample_values()
+            caption = 'Peak Wavelength (sample)'
+            units = 'nm'
+            unit_name = 'µm'
+            limits = None
+            cmap_name = 'viridis'
+            pixel = SAMPLE_WIDTH_NM / 1000.0 / data.shape[1]
+        width_um = data.shape[1] * pixel if pixel > 0 else 1.0
+        extent = [0, width_um, data.shape[0] * pixel if pixel > 0 else 1.0, 0]
+        image = axes.imshow(
+            data, cmap=cmap_name, interpolation='nearest', extent=extent,
+            vmin=(limits[0] if limits else None),
+            vmax=(limits[1] if limits else None))
         bar = fig.colorbar(image, ax=axes, fraction=0.046, pad=0.03)
         bar.outline.set_edgecolor(foreground)
         family = preset.get('font_family') or None
@@ -323,10 +392,10 @@ class ExportPresetDialog(QDialog):
             label.set_color(foreground)
             if family:
                 label.set_fontfamily(family)
-        axes.set_title('Peak Wavelength (sample)', color=foreground)
-        axes.set_xlabel('x (µm)')
-        axes.set_ylabel('y (µm)')
-        bar.set_label('nm')
+        axes.set_title(caption, color=foreground)
+        axes.set_xlabel(f'x ({unit_name})')
+        axes.set_ylabel(f'y ({unit_name})')
+        bar.set_label(units)
         for tick in list(axes.get_xticklabels()) + list(axes.get_yticklabels()) + \
                 list(bar.ax.get_yticklabels()):
             tick.set_fontsize(max(4, size - 1))
@@ -345,5 +414,5 @@ class ExportPresetDialog(QDialog):
         bar_preset = dict(preset)
         bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
                                        color=export_preset.scale_bar_color(preset))
-        export_preset.draw_scale_bar(axes, bar_preset, SAMPLE_WIDTH_NM / 1000.0)
+        export_preset.draw_scale_bar(axes, bar_preset, width_um)
         self.preview.redraw(keep_background=True)

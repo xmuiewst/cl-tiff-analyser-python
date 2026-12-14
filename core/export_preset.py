@@ -11,6 +11,7 @@ SCALE_BAR_DEFAULTS = {
     'line_width': 2.0,
     'font_size': 10,
     'backdrop': True,
+    'offset': [0.0, 0.0],
 }
 
 RULER_DEFAULTS = {
@@ -98,6 +99,15 @@ def _merge_scale_bar(raw) -> dict:
     merged['enabled'] = bool(merged['enabled'])
     merged['backdrop'] = bool(merged.get('backdrop', True))
     merged['color'] = str(merged.get('color') or SCALE_BAR_DEFAULTS['color'])
+    offset = merged.get('offset')
+    if isinstance(offset, (list, tuple)) and len(offset) == 2:
+        try:
+            merged['offset'] = [max(-0.45, min(0.45, float(offset[0]))),
+                                max(-0.45, min(0.45, float(offset[1])))]
+        except (TypeError, ValueError):
+            merged['offset'] = [0.0, 0.0]
+    else:
+        merged['offset'] = [0.0, 0.0]
     return merged
 
 
@@ -200,8 +210,14 @@ def draw_scale_bar(axes, preset: dict, width_um: float) -> None:
     weight = 2.5 if preset.get('bold') else 1.5
     position = bar.get('position', 'br')
     margin = 0.06
-    y_fraction = 1.0 - margin if position in ('tl', 'tr') else margin
-    x_start = (1.0 - margin - fraction) if position in ('tr', 'br') else margin
+    offset = bar.get('offset') or [0.0, 0.0]
+    shift_x = float(offset[0]) if len(offset) > 0 else 0.0
+    shift_y = float(offset[1]) if len(offset) > 1 else 0.0
+    y_fraction = (1.0 - margin if position in ('tl', 'tr') else margin) + shift_y
+    x_start = ((1.0 - margin - fraction)
+               if position in ('tr', 'br') else margin) + shift_x
+    y_fraction = max(0.02, min(0.96, y_fraction))
+    x_start = max(0.01, min(0.99 - fraction, x_start))
     x_end = x_start + fraction
     axes.plot([x_start, x_end], [y_fraction, y_fraction],
               transform=axes.transAxes, color=color,
