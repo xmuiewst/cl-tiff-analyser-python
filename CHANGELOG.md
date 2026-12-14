@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.0] - 2026-12-13
+**中文** · **English**
+
+### Fixed / 修复
+
+- A ruler label sat half a text-width further right on screen than in the export. The
+  widget drew from the anchor as a left edge while matplotlib centres on it, so with
+  an 11 pt label on a 75-pixel map the visual disagreement was 6.1% of the width.
+  The widget centres now: 0.7%.
+  / 标尺标签在界面上比导出偏右半个文字宽度。控件从锚点向左起画，matplotlib 以锚点为中心，
+  11pt 标签在 75 像素图上的视觉差达 6.1%。控件改为居中对齐后降到 0.7%。
+
 ## [5.7.0] - 2026-12-13
 **中文** · **English**
 

@@ -247,10 +247,14 @@ class ImageView(QWidget):
                 mid = QPointF((p0.x() + p1.x()) / 2 + offset[0] * scale,
                               (p0.y() + p1.y()) / 2 + offset[1] * scale)
                 painter.setPen(QPen(colour))
-                painter.drawText(mid, label)
+                metrics = painter.fontMetrics()
+                half = metrics.horizontalAdvance(label) / 2.0
+                base = QPointF(mid.x() - half, mid.y() + metrics.descent())
+                painter.drawText(base, label)
                 if index is not None:
-                    metrics = painter.fontMetrics()
-                    self._label_hits.append((index, mid, metrics.boundingRect(label)))
+                    self._label_hits.append(
+                        (index, QPointF(mid.x(), mid.y()),
+                         metrics.boundingRect(label)))
 
         self._label_hits.clear()
         for index, item in enumerate(self._measures):
