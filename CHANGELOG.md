@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.0] - 2026-12-13
+**中文** · **English**
+
+### Added / 新增
+
+- **Reset label positions** in the Measurement group puts every ruler label back beside
+  its line, discarding accumulated drag offsets in one click.
+  / Measurement 分组新增 **Reset label positions**，一键把所有标尺标签放回线旁，清掉累积的
+  拖动偏移。
+
+### Fixed / 修复
+
+- The drag target for a ruler label was forgiving enough that a click meant for the
+  map could grab the label instead, nudging it a little each time. It is now a few
+  pixels around the text.
+  / 标签的可抓取范围太宽，本想点地图却抓到了标签，偏移被一点点累积。现在收紧到紧贴文字的几像素。
+
 ## [5.6.0] - 2026-12-13
 **中文** · **English**
 

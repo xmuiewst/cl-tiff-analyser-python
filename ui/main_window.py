@@ -228,6 +228,12 @@ class MainWindow(QMainWindow):
             self.measures.pop(index)
             self._refresh_measures()
 
+    def _reset_label_positions(self) -> None:
+        for item in self.measures:
+            item.pop('label_offset', None)
+        self._refresh_measures()
+        self._status('Ruler labels moved back beside their lines')
+
     def _clear_measures(self) -> None:
         self.measures = []
         self._refresh_measures()
@@ -578,6 +584,11 @@ class MainWindow(QMainWindow):
         clear_button.clicked.connect(self._clear_measures)
         button_row.addWidget(clear_button)
         measure_layout.addLayout(button_row)
+        labels_button = QPushButton('Reset label positions')
+        labels_button.setToolTip(
+            'Put every ruler label back beside its line, undoing any dragging.')
+        labels_button.clicked.connect(self._reset_label_positions)
+        measure_layout.addWidget(labels_button)
         column.addWidget(measure_box)
         analysis_box = QGroupBox('Analysis')
         analysis_layout = QVBoxLayout(analysis_box)

@@ -243,7 +243,7 @@ class ImageView(QWidget):
                 painter.drawEllipse(int(centre.x() - 4), int(centre.y() - 4), 8, 8)
             if label and start != end:
                 offset = label_offset or (2.0, -1.5)
-                scale = max(1.0, abs(self._scale))
+                scale = max(0.05, abs(self._scale))
                 mid = QPointF((p0.x() + p1.x()) / 2 + offset[0] * scale,
                               (p0.y() + p1.y()) / 2 + offset[1] * scale)
                 painter.setPen(QPen(colour))
@@ -354,7 +354,7 @@ class ImageView(QWidget):
             height = max(rect.height(), 12)
             dx = position.x() - centre.x()
             dy = position.y() - centre.y()
-            if -8 <= dx <= width + 8 and -height - 8 <= dy <= 8:
+            if -3 <= dx <= width + 3 and -height - 3 <= dy <= 3:
                 return index
         return None
 
@@ -362,7 +362,7 @@ class ImageView(QWidget):
         if self._label_drag is not None:
             delta = event.position() - self._label_drag['origin']
             base = self._label_drag['offset']
-            scale = max(1.0, abs(self._scale))
+            scale = max(0.05, abs(self._scale))
             self._measures[self._label_drag['index']]['label_offset'] = (
                 base[0] + delta.x() / scale, base[1] + delta.y() / scale)
             self._redraw()
