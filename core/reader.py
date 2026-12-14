@@ -146,8 +146,10 @@ def parse_layer_geometry(xml_text: str) -> dict:
             key = 'survey'
         elif 'concurrent' in low:
             key = 'concurrent'
-        else:
+        elif 'spectrum' in low:
             key = 'spectrum'
+        else:
+            continue
         out[key] = (value, pos_x, pos_y)
     return out
 
@@ -289,7 +291,15 @@ def read_odemis_tiff(path: str | Path) -> OdemisData:
         warnings.append(
             'Angle-resolved data carries no wavelength calibration; using the channel index.')
     total_intensity = cube.astype(np.float64).sum(axis=2)
-    pixel_size = parse_physical_size(description)
+    layer_geometry = parse_layer_geometry(description)
+    pixel_size = 0.0
+    for layer_key in ('spectrum', 'concurrent', 'survey', 'preview'):
+        candidate = layer_geometry.get(layer_key, (0.0, 0.0, 0.0))[0]
+        if candidate > 0:
+            pixel_size = candidate
+            break
+    if pixel_size <= 0:
+        pixel_size = parse_physical_size(description)
     mode = 'angle-resolved' if not axis_is_wavelength else 'spectral'
     axis_label = 'Spectral channel' if not axis_is_wavelength else 'Wavelength (nm)'
     return OdemisData(
@@ -309,7 +319,7 @@ def read_odemis_tiff(path: str | Path) -> OdemisData:
         axis_label=axis_label,
         axis_is_wavelength=axis_is_wavelength,
         pixel_size_um=pixel_size,
-        layer_geometry=parse_layer_geometry(description),
+        layer_geometry=layer_geometry,
         acquisition_date=parse_acquisition_date(description),
         instrument_xml=parse_instrument_block(description),
         extra_settings=parse_extra_settings(description),

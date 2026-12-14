@@ -4,6 +4,28 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.10.0] - 2026-12-14
+**中文** · **English**
+
+### Fixed / 修复
+
+- A file with an extra `Anchor region` layer got that layer's pixel size and position
+  written into the spectrum layer. Layer geometry was matched by name with a catch-all
+  else that assumed anything unrecognised was the spectrum, so the anchor overwrote the
+  real one. Measured on a 5-layer acquisition: the source spectrum is 336x344 at
+  0.100000 with pos (0.001754020, -0.014206402); the export carried 0.096691 and
+  (0.001776736, -0.014205689) - the anchor's numbers. Unknown layer names are skipped
+  now and the spectrum is matched explicitly.
+  / 含 `Anchor region` 层的文件，会把该层的像素尺寸和位置写进光谱层。层几何按名字匹配时
+  用了兜底 else，把不认识的名字都当光谱层，于是 anchor 覆盖了真正的光谱。实测：源文件光谱
+  层 336x344、0.1、pos(0.001754020, -0.014206402)，导出写成了 0.096691、
+  (0.001776736, -0.014205689)——正是 anchor 的值。现在未知层名直接跳过，光谱层显式匹配。
+- `pixel_size_um` took the last `PhysicalSizeX` in the file, which on that same file was
+  the anchor's 0.0967 rather than the spectrum's 0.1, skewing the on-screen scale bar.
+  It now takes the spectrum layer (falling back through concurrent, survey, preview).
+  / `pixel_size_um` 取文件里最后一个 PhysicalSizeX，在该文件上是 anchor 的 0.0967，
+  而不是光谱的 0.1，界面比例尺会因此失准。现在按 spectrum、concurrent、survey、preview 的顺序取。
+
 ## [5.9.0] - 2026-12-13
 **中文** · **English**
 
