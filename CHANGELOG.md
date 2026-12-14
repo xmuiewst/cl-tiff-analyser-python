@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0] - 2026-12-13
+
+### Fixed
+
+- Upgrading from a pre-rename build left `ODEMIS-Analyser.exe` beside the new
+  executable. The AppId did not change, so Setup upgrades in place at the old path
+  and a differently named executable is neither overwritten nor removed, leaving
+  two programs and an install directory still named ODEMIS. An `[InstallDelete]`
+  entry clears the old names on every install.
+
+## [4.1.0] - 2026-12-13
+
+### Added
+
+- The updater tries both the current and the pre-rename asset name, and every
+  release ships the installer under both names, so builds from before 4.0 can still
+  update. The workflow copies the file and fails if the hashes differ.
+
 ## [4.0.0] - 2026-12-13
 
 ### Changed
