@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.5.0] - 2026-12-13
+
+### Fixed
+
+- The scale-bar label sat at a different distance in the preview than in the export.
+  The gap was written as 4.5% of the axes height, so on a tall exported axes it came
+  to 23 px while the short preview gave 11 px - the text stayed the same size, so the
+  label drifted away from the bar. The gap is now an offset in points, independent of
+  the axes size: both measure 15.3 px.
+
 ## [5.4.0] - 2026-12-13
 **中文** · **English**
 

@@ -224,24 +224,29 @@ def draw_scale_bar(axes, preset: dict, width_um: float) -> None:
               linewidth=float(bar.get('line_width', 2.0)),
               solid_capstyle='butt', clip_on=False, zorder=20)
     label = f'{length_nm:g} nm'
-    if position in ('tl', 'tr'):
-        label_y = y_fraction - 0.055
-        vertical = 'top'
-    else:
-        label_y = y_fraction + 0.045
-        vertical = 'bottom'
-    axes.text((x_start + x_end) / 2, label_y, label,
-              transform=axes.transAxes, color=color,
-              fontsize=int(bar.get('font_size', 10)),
-              fontweight='bold' if preset.get('bold') else 'normal',
-              fontfamily=(preset.get('font_family') or None),
-              ha='center', va=vertical, clip_on=False, zorder=20,
-              bbox=(dict(boxstyle='round,pad=0.25', edgecolor='none',
-                         facecolor=('#ffffff'
-                                    if str(color).lower() != '#ffffff'
-                                    else '#0f141b'),
-                         alpha=0.75)
-                    if bar.get('backdrop', True) else None))
+    above = position in ('bl', 'br')
+    gap = 4 + float(bar.get('line_width', 2.0))
+    axes.annotate(
+        label,
+        xy=((x_start + x_end) / 2, y_fraction),
+        xycoords='axes fraction',
+        xytext=(0, gap if above else -gap),
+        textcoords='offset points',
+        color=color,
+        fontsize=int(bar.get('font_size', 10)),
+        fontweight='bold' if preset.get('bold') else 'normal',
+        fontfamily=(preset.get('font_family') or None),
+        ha='center',
+        va='bottom' if above else 'top',
+        clip_on=False,
+        zorder=20,
+        annotation_clip=False,
+        bbox=(dict(boxstyle='round,pad=0.25', edgecolor='none',
+                   facecolor=('#ffffff'
+                              if str(color).lower() != '#ffffff'
+                              else '#0f141b'),
+                   alpha=0.75)
+              if bar.get('backdrop', True) else None))
 
 
 def apply_to_figure(figure, preset: dict | None = None) -> str:
