@@ -23,6 +23,7 @@ class TrendDialog(QDialog):
         self.resize(860, 620)
         self.main = main_window
         self.points: list[list[float]] = []
+        self._load_points()
         layout = QVBoxLayout(self)
         controls = QHBoxLayout()
         controls.addWidget(QLabel('Excitation (V or K):'))
@@ -53,6 +54,23 @@ class TrendDialog(QDialog):
         self.info.setMinimumHeight(180)
         layout.addWidget(self.info, 2)
         self._refresh()
+    def _load_points(self) -> None:
+        from core import settings
+        stored = settings.read_all().get('trend_points')
+        if not isinstance(stored, list):
+            return
+        for row in stored:
+            try:
+                values = [float(v) for v in row]
+            except (TypeError, ValueError):
+                continue
+            if len(values) == 5:
+                self.points.append(values)
+
+    def _save_points(self) -> None:
+        from core import settings
+        settings.write_section('trend_points', self.points)
+
     def _add_point(self) -> None:
         main = self.main
         if main.data is None:
@@ -83,10 +101,12 @@ class TrendDialog(QDialog):
         energy = 1239.841984 / peak_nm if peak_nm > 0 else float('nan')
         self.points.append([self.excitation.value(), peak_nm, fwhm_nm, energy,
                             intensity])
+        self._save_points()
         self._refresh()
         self.info.appendPlainText(f'Added point from {source}')
     def _clear(self) -> None:
         self.points = []
+        self._save_points()
         self._refresh()
     def _refresh(self) -> None:
         axes = self.canvas.axes

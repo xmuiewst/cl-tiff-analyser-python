@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.14.0] - 2026-12-14
+**中文** · **English**
+
+### Fixed / 修复
+
+- The trend-fit panel was modal, so changing the ROI or the file meant closing it - and
+  closing it threw away every point collected. It is non-modal now and a single instance
+  is reused, so you can leave it open, change the ROI or import another file, and keep
+  adding points.
+  / 趋势拟合面板是模态窗口，换 ROI 或换文件只能关掉它，而关掉就丢掉了之前攒的全部点。现在改为
+  非模态、复用同一个实例：开着面板就能回主窗口改 ROI / 换文件，继续加点。
+- Points are also written to `trend_points` in `settings.json`, so closing the panel or
+  restarting the app no longer loses them. `Clear` empties the list.
+  / 点同时写入 `settings.json` 的 `trend_points`，关面板甚至重启程序都不丢；`Clear` 清空。
+
 ## [5.13.0] - 2026-12-14
 **中文** · **English**
 

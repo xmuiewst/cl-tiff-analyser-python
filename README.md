@@ -380,6 +380,8 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 ⑤ 攒够 4 个点后选拟合类型 → [Fit]
 ```
 
+面板是**非模态**的：开着它也能直接回主窗口换 ROI、换文件，再回来点 `Add current ROI`。关掉窗口或切到别的分析项不会丢点——点存在 `%APPDATA%\CL-Analyser\settings.json` 的 `trend_points` 里，重新打开面板甚至重启程序都还在；要清空点 `Clear`。
+
 | 拟合 | 公式 | 横轴 | 纵轴 |
 | --- | --- | --- | --- |
 | Varshni | `E(T) = E0 - αT²/(T+β)` | 温度 K | 峰值能量 eV |
@@ -816,6 +818,8 @@ Right column `Analysis` -> `Trend / fit panel` -> `Open`.
 4. Change the ROI or the file and repeat 3
 5. With at least 4 points, choose a model and press [Fit]
 ```
+
+The panel is **non-modal**: leave it open, go back to the main window to change the ROI or import another file, then press `Add current ROI` again. Closing the window or switching to another analysis item keeps the points - they are saved under `trend_points` in `%APPDATA%/CL-Analyser/settings.json`, so reopening the panel or restarting the app restores them. `Clear` empties the list.
 
 | Model | Equation | X axis | Y axis |
 | --- | --- | --- | --- |

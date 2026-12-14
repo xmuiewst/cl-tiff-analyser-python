@@ -75,6 +75,7 @@ class MainWindow(QMainWindow):
         self._roi_domain: tuple | None = None
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
+        self._trend_dialog = None
         self._band_timer = QTimer(self)
         self._band_timer.setSingleShot(True)
         self._band_timer.setInterval(16)
@@ -1707,8 +1708,11 @@ class MainWindow(QMainWindow):
     def _run_analysis(self) -> None:
         key = self.analysis_combo.currentData()
         if key == 'trend':
-            dialog = TrendDialog(self)
-            dialog.exec()
+            if self._trend_dialog is None:
+                self._trend_dialog = TrendDialog(self)
+            self._trend_dialog.show()
+            self._trend_dialog.raise_()
+            self._trend_dialog.activateWindow()
             return
         if key == 'roiaverage':
             if len(self.roi_points) != 2:
