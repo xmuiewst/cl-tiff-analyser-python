@@ -228,7 +228,8 @@ class ImageView(QWidget):
             for point in {start, end}:
                 centre = to_screen(point[0], point[1])
                 painter.drawEllipse(int(centre.x() - 5), int(centre.y() - 5), 10, 10)
-        def draw_measure(start, end, label, colour, label_offset=None, alpha=255):
+        def draw_measure(start, end, label, colour, label_offset=None,
+                         index=None, alpha=255):
             p0 = to_screen(start[0], start[1])
             p1 = to_screen(end[0], end[1])
             colour.setAlpha(alpha)
@@ -247,8 +248,9 @@ class ImageView(QWidget):
                               (p0.y() + p1.y()) / 2 + offset[1] * scale)
                 painter.setPen(QPen(colour))
                 painter.drawText(mid, label)
-                metrics = painter.fontMetrics()
-                self._label_hits.append((index, mid, metrics.boundingRect(label)))
+                if index is not None:
+                    metrics = painter.fontMetrics()
+                    self._label_hits.append((index, mid, metrics.boundingRect(label)))
 
         self._label_hits.clear()
         for index, item in enumerate(self._measures):
@@ -257,7 +259,7 @@ class ImageView(QWidget):
                          item.get('label_offset'), index)
         if self._drag_start is not None and self._drag_current is not None:
             draw_measure(self._drag_start, self._drag_current, 'dragging...',
-                         QColor('#06d6a0'), 160)
+                         QColor('#06d6a0'), alpha=160)
         if self._marker is not None:
             row, col = self._marker
             centre = to_screen(row, col)
