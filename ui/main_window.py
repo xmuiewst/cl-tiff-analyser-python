@@ -1039,6 +1039,7 @@ class MainWindow(QMainWindow):
         low = data_low if chosen is None else chosen[0]
         high = data_high if chosen is None else chosen[1]
         panel.view.set_image(values, colormap, low, high)
+        self._push_scale_bar(panel)
         panel.set_caption(caption)
         self._sync_panel_colormap(panel, colormap)
         panel.export_payload = {'values': values, 'colormap': colormap,
@@ -1050,6 +1051,20 @@ class MainWindow(QMainWindow):
         else:
             self._sync_range_slider(self.roi_range_slider, self.roi_range_label,
                                     data_low, data_high, (low, high), colormap)
+
+    def _push_scale_bar(self, panel) -> None:
+        from core import export_preset
+        preset = export_preset.load()
+        bar = dict(preset.get('scale_bar') or {})
+        bar['color'] = export_preset.scale_bar_color(preset)
+        pixel = self.data.pixel_size_um if self.data is not None else 0.0
+        panel.view.set_scale_bar(bar, pixel)
+
+    def _refresh_scale_bars(self) -> None:
+        if self.data is None:
+            return
+        self._push_scale_bar(self.total_map)
+        self._push_scale_bar(self.roi_map)
 
     def _sync_range_slider(self, slider, label, data_low: float,
                            data_high: float, chosen: tuple,
@@ -1100,6 +1115,16 @@ class MainWindow(QMainWindow):
                 self.roi_mapping = key
             self._render_roi()
     def _set_colormap(self, which: str, key: str) -> None:
+        if key == 'visible':
+            if self.data is not None and not self.data.axis_is_wavelength:
+                self._status('Visible colour needs wavelengths; use Turbo instead')
+                return
+            if which == 'total' and self.total_mapping != 'peak_wl':
+                self.total_mapping = 'peak_wl'
+                self._status('Visible colour maps Peak WL, so the mapping switched')
+            elif which == 'roi' and self.roi_mapping != 'peak_wl':
+                self.roi_mapping = 'peak_wl'
+                self._status('Visible colour maps Peak WL, so the mapping switched')
         if which == 'total':
             self.total_colormap = key
             if self.total_view == 'mapping':
@@ -1338,6 +1363,7 @@ class MainWindow(QMainWindow):
         dialog = ExportPresetDialog(export_preset.load(), self, sample)
         if dialog.exec():
             export_preset.save(dialog.preset())
+            self._refresh_scale_bars()
             self._status('Export image settings saved')
 
     def _reset_export_preset(self) -> None:

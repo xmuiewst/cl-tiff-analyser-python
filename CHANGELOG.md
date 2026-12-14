@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.0] - 2026-12-13
+**中文** · **English**
+
+### Added / 新增
+
+- **Scale bar in the window.** Maps show the bar and its label live, following the
+  preset, on both the main map and the ROI map - it used to appear only in exports.
+  / 界面地图也显示比例尺和标签，跟随预设，主图和 ROI 图都有。之前只在导出图里有。
+
+### Fixed / 修复
+
+- Selecting **Visible** colour on a mapping other than Peak WL silently fell back to
+  gray. Choosing Visible now switches that panel's mapping to Peak WL, which is the
+  only thing a wavelength-to-colour map can mean. On angle-resolved data it says so
+  and stays put.
+  / 在非 Peak WL 映射下选 Visible 会静默回退成灰色。现在选 Visible 会自动把该面板的映射切到
+  Peak WL。角度分辨数据下会给出提示并保持原样。
+
 ## [5.8.0] - 2026-12-13
 **中文** · **English**
 

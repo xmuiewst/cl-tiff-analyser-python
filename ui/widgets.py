@@ -80,6 +80,8 @@ class ImageView(QWidget):
         self._drag_current = None
         self._label_drag = None
         self._label_hits: list = []
+        self._scale_bar = None
+        self._pixel_um = 0.0
         self._label = QLabel()
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setMinimumSize(220, 180)
@@ -129,6 +131,11 @@ class ImageView(QWidget):
         self._redraw()
     def set_marker(self, row: int | None, col: int | None) -> None:
         self._marker = None if row is None else (row, col)
+        self._redraw()
+
+    def set_scale_bar(self, spec, pixel_um: float) -> None:
+        self._scale_bar = spec
+        self._pixel_um = float(pixel_um or 0.0)
         self._redraw()
 
     def set_measures(self, items) -> None:
@@ -288,6 +295,7 @@ class ImageView(QWidget):
                              _short(self._vmax))
             painter.drawText(bar_x + bar_w + 4, bar_top + bar_height,
                              _short(self._vmin))
+        self._draw_scale_bar(painter, scaled)
         painter.end()
         self._label.setPixmap(canvas)
     def _bar_brush(self, width: int, height: int):
@@ -352,6 +360,51 @@ class ImageView(QWidget):
             self.measurePicked.emit(row, col)
         else:
             self.pixelClicked.emit(row, col)
+    def _draw_scale_bar(self, painter, scaled) -> None:
+        spec = self._scale_bar
+        if not spec or not spec.get('enabled'):
+            return
+        length_nm = float(spec.get('length_nm', 500))
+        pixel = self._pixel_um
+        if pixel <= 0 or length_nm <= 0:
+            return
+        image_width_um = self._shape[1] * pixel
+        fraction = (length_nm / 1000.0) / image_width_um
+        if fraction <= 0 or fraction >= 0.85:
+            return
+        margin = 0.06
+        offset = spec.get('offset') or [0.0, 0.0]
+        shift_x = float(offset[0]) if len(offset) > 0 else 0.0
+        shift_y = float(offset[1]) if len(offset) > 1 else 0.0
+        position = spec.get('position', 'br')
+        y_frac = (1.0 - margin if position in ('tl', 'tr') else margin) + shift_y
+        x_start = ((1.0 - margin - fraction)
+                   if position in ('tr', 'br') else margin) + shift_x
+        y_frac = max(0.02, min(0.96, y_frac))
+        x_start = max(0.01, min(0.99 - fraction, x_start))
+        y_frac = 1.0 - y_frac
+        colour = spec.get('color') or '#ffffff'
+        width = float(spec.get('line_width', 2.0))
+        x0 = self._origin.x() + x_start * scaled.width()
+        x1 = x0 + fraction * scaled.width()
+        y = self._origin.y() + y_frac * scaled.height()
+        pen = QPen(QColor(colour))
+        pen.setWidthF(width)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        painter.setPen(pen)
+        painter.drawLine(QPointF(x0, y), QPointF(x1, y))
+        font = painter.font()
+        font.setPointSizeF(max(4.0, float(spec.get('font_size', 10)) * 0.75))
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(colour)))
+        metrics = painter.fontMetrics()
+        label = f'{length_nm:g} nm'
+        half = metrics.horizontalAdvance(label) / 2.0
+        above = position in ('bl', 'br')
+        gap = 4 + width
+        base_y = y - gap if above else y + gap + metrics.ascent()
+        painter.drawText(QPointF((x0 + x1) / 2 - half, base_y), label)
+
     def _label_at(self, position):
         for index, centre, rect in self._label_hits:
             width = rect.width()
