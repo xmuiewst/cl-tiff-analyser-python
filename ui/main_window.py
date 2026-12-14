@@ -1432,25 +1432,28 @@ class MainWindow(QMainWindow):
             return
         self._status(f'Image saved: {path}')
     def _draw_rulers(self, axes, rulers: list, preset: dict,
-                     shape: tuple, foreground: str) -> None:
+                     shape: tuple, foreground: str,
+                     pixel_um: float = 0.0) -> None:
         style = preset.get('ruler') or {}
         if not style.get('enabled', True) or not rulers:
             return
         from core.export_preset import ruler_color
-        colour = ruler_color(preset) if style.get('color') else None
+        colour = ruler_color(preset)
         family = (preset.get('font_family') or None)
         size = int(style.get('font_size', 9))
         width = float(style.get('line_width', 1.8))
         weight = 'bold' if preset.get('bold') else 'normal'
         rows, cols = shape
+        step = float(pixel_um) if pixel_um and pixel_um > 0 else 1.0
+        font_backdrop = '#ffffff' if str(foreground).lower() != '#ffffff' else '#0f141b'
         for item in rulers:
             (r0, c0), (r1, c1) = item['start'], item['end']
             if not all(1 <= r <= rows and 1 <= c <= cols
                        for r, c in ((r0, c0), (r1, c1))):
                 continue
-            line = colour or item.get('color') or foreground
-            x0, y0 = c0 - 0.5, r0 - 0.5
-            x1, y1 = c1 - 0.5, r1 - 0.5
+            line = colour
+            x0, y0 = (c0 - 0.5) * step, (r0 - 0.5) * step
+            x1, y1 = (c1 - 0.5) * step, (r1 - 0.5) * step
             axes.plot([x0, x1], [y0, y1], color=line, linewidth=width,
                       solid_capstyle='round', zorder=15)
             for x, y in ((x0, y0), (x1, y1)):
@@ -1459,12 +1462,14 @@ class MainWindow(QMainWindow):
             label = item.get('label') or ''
             shift = item.get('label_offset') or (2.0, -1.5)
             if label:
-                axes.text((x0 + x1) / 2 + shift[0], (y0 + y1) / 2 + shift[1], label,
+                axes.text((x0 + x1) / 2 + shift[0] * step,
+                          (y0 + y1) / 2 + shift[1] * step, label,
                           color=line, fontsize=size, fontweight=weight,
                           fontfamily=family, ha='center', va='bottom',
                           zorder=17,
-                          bbox=dict(boxstyle='round,pad=0.2',
-                                    facecolor='none', edgecolor='none'))
+                          bbox=dict(boxstyle='round,pad=0.25',
+                                    facecolor=font_backdrop, edgecolor='none',
+                                    alpha=0.75))
 
     def _render_map_figure(self, payload: dict, path: str,
                            rulers: list | None = None) -> None:
@@ -1503,8 +1508,14 @@ class MainWindow(QMainWindow):
                 cmap = colormaps[cmap_name]
             except KeyError:
                 cmap = colormaps['viridis']
-            image = ax.imshow(values, cmap=cmap, extent=extent,
-                              interpolation='nearest')
+            shown = np.asarray(values, dtype=float)
+            if not np.isfinite(shown).all():
+                shown = np.nan_to_num(shown, nan=0.0, posinf=0.0, neginf=0.0)
+            limits = payload.get('range')
+            image = ax.imshow(shown, cmap=cmap, extent=extent,
+                              interpolation='nearest',
+                              vmin=(limits[0] if limits else None),
+                              vmax=(limits[1] if limits else None))
             bar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.03)
             bar.set_label(units or 'Intensity', fontsize=font_size,
                           fontweight=weight, color=foreground,
@@ -1556,7 +1567,8 @@ class MainWindow(QMainWindow):
         bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
                                        color=export_preset.scale_bar_color(preset))
         export_preset.draw_scale_bar(ax, bar_preset, extent[1] - extent[0])
-        self._draw_rulers(ax, rulers or [], preset, (rows, cols), foreground)
+        self._draw_rulers(ax, rulers or [], preset, (rows, cols), foreground,
+                          pixel)
         fig.tight_layout()
         fig.savefig(path, dpi=dpi, facecolor=face, bbox_inches='tight',
                     transparent=(background == 'none'))

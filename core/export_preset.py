@@ -223,7 +223,12 @@ def draw_scale_bar(axes, preset: dict, width_um: float) -> None:
               fontsize=int(bar.get('font_size', 10)),
               fontweight='bold' if preset.get('bold') else 'normal',
               fontfamily=(preset.get('font_family') or None),
-              ha='center', va=vertical, clip_on=False, zorder=20)
+              ha='center', va=vertical, clip_on=False, zorder=20,
+              bbox=dict(boxstyle='round,pad=0.25', edgecolor='none',
+                        facecolor=('#ffffff'
+                                   if str(color).lower() != '#ffffff'
+                                   else '#0f141b'),
+                        alpha=0.75))
 
 
 def apply_to_figure(figure, preset: dict | None = None) -> str:

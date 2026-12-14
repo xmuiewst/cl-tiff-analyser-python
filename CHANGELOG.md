@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 2026-12-13
+
+### Fixed
+
+- A map exported with rulers on it came out nearly blank. The image is placed in
+  micrometres while the rulers were plotted in row and column indices, so the axis
+  stretched to 75 units and the picture shrank into the corner. Rulers are converted
+  to micrometres now.
+- Ruler labels could not be grabbed: the hit area was derived from the wrong corner
+  of the text box. Labels are also drawn on a translucent plate so they stay
+  readable over dark data.
+- The export ignored the display-range slider and passed NaN straight to imshow,
+  which leaves those pixels unpainted.
+
 ## [4.5.0] - 2026-12-13
 
 ### Fixed

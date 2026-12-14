@@ -350,8 +350,11 @@ class ImageView(QWidget):
             self.pixelClicked.emit(row, col)
     def _label_at(self, position):
         for index, centre, rect in self._label_hits:
-            area = rect.translated(int(centre.x()), int(centre.y()) - rect.height())
-            if area.contains(int(position.x()), int(position.y())):
+            width = rect.width()
+            height = max(rect.height(), 12)
+            dx = position.x() - centre.x()
+            dy = position.y() - centre.y()
+            if -8 <= dx <= width + 8 and -height - 8 <= dy <= 8:
                 return index
         return None
 
