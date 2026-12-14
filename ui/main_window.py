@@ -1565,10 +1565,12 @@ class MainWindow(QMainWindow):
         for spine in ax.spines.values():
             spine.set_color(foreground)
         if preset.get('grid'):
-            ax.grid(True, color=foreground, alpha=0.25, linewidth=0.5)
+            ax.grid(True, color=foreground, alpha=0.55, linewidth=0.6,
+                    zorder=5)
+            ax.set_axisbelow(False)
         else:
             ax.grid(False)
-        ax.set_axisbelow(True)
+            ax.set_axisbelow(True)
         bar_preset = dict(preset)
         bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
                                        color=export_preset.scale_bar_color(preset))

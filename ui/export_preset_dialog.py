@@ -5,8 +5,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
                              QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                             QHBoxLayout, QLabel, QPushButton, QSpinBox,
-                             QVBoxLayout, QWidget)
+                             QFrame, QHBoxLayout, QLabel, QPushButton,
+                             QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from core import export_preset
 from .widgets import PlotCanvas
@@ -28,10 +28,12 @@ class ExportPresetDialog(QDialog):
     def __init__(self, preset: dict, parent=None, sample: dict | None = None):
         super().__init__(parent)
         self.setWindowTitle('Export image settings')
-        self.resize(760, 620)
+        self.resize(1180, 720)
         self._preset = dict(preset)
 
         root = QVBoxLayout(self)
+        body = QHBoxLayout()
+        body.setSpacing(12)
 
         form_host = QWidget()
         form = QFormLayout(form_host)
@@ -163,10 +165,16 @@ class ExportPresetDialog(QDialog):
         self.scale_font_spin.setSuffix(' pt')
         form.addRow('Bar label size', self.scale_font_spin)
 
-        root.addWidget(form_host)
+        scroller = QScrollArea()
+        scroller.setWidget(form_host)
+        scroller.setWidgetResizable(True)
+        scroller.setFrameShape(QFrame.Shape.NoFrame)
+        scroller.setMinimumWidth(430)
+        body.addWidget(scroller, 0)
 
         self.preview = PlotCanvas(self, height=300)
-        root.addWidget(self.preview, 1)
+        body.addWidget(self.preview, 1)
+        root.addLayout(body, 1)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -407,10 +415,12 @@ class ExportPresetDialog(QDialog):
         for spine in axes.spines.values():
             spine.set_color(foreground)
         if preset.get('grid'):
-            axes.grid(True, color=foreground, alpha=0.25, linewidth=0.5)
+            axes.grid(True, color=foreground, alpha=0.55, linewidth=0.6,
+                      zorder=5)
+            axes.set_axisbelow(False)
         else:
             axes.grid(False)
-        axes.set_axisbelow(True)
+            axes.set_axisbelow(True)
         bar_preset = dict(preset)
         bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
                                        color=export_preset.scale_bar_color(preset))

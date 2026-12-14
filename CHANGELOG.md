@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-13
+
+### Changed
+
+- The preset dialog puts the controls in a scrolling column beside the preview
+  instead of stacking everything vertically, which pushed the buttons off a laptop
+  screen once the ruler settings arrived.
+
+### Fixed
+
+- Grid lines never appeared: they were drawn beneath the image (axisbelow) at an
+  alpha that vanished on a light background. They sit above the image now, in the
+  preview and in the export.
+
 ## [4.9.0] - 2026-12-13
 
 ### Added
