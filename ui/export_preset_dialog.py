@@ -77,6 +77,16 @@ class ExportPresetDialog(QDialog):
         self.scale_check = QCheckBox('Scale bar')
         form.addRow('', self.scale_check)
 
+        self.scale_backdrop_check = QCheckBox('Plate behind the bar label')
+        self.scale_backdrop_check.setToolTip(
+            'A translucent plate keeps the label readable over busy data; turn it off for bare text.')
+        form.addRow('', self.scale_backdrop_check)
+
+        self.ruler_backdrop_check = QCheckBox('Plate behind ruler labels')
+        self.ruler_backdrop_check.setToolTip(
+            'Same trade-off as the scale bar: readable over data, or bare text.')
+        form.addRow('', self.ruler_backdrop_check)
+
         self.ruler_check = QCheckBox('Measurement rulers')
         self.ruler_check.setToolTip(
             'Draw the rulers on exported maps. A ruler outside the region is skipped.')
@@ -155,6 +165,8 @@ class ExportPresetDialog(QDialog):
         self.size_spin.valueChanged.connect(self._refresh_preview)
         self.dpi_spin.valueChanged.connect(self._refresh_preview)
         self.scale_check.toggled.connect(self._refresh_preview)
+        self.scale_backdrop_check.toggled.connect(self._refresh_preview)
+        self.ruler_backdrop_check.toggled.connect(self._refresh_preview)
         self.scale_length_spin.valueChanged.connect(self._refresh_preview)
         self.scale_position_combo.currentIndexChanged.connect(self._refresh_preview)
         self.scale_width_spin.valueChanged.connect(self._refresh_preview)
@@ -177,6 +189,7 @@ class ExportPresetDialog(QDialog):
         self.grid_check.setChecked(bool(preset.get('grid', True)))
         bar = preset.get('scale_bar') or {}
         self.scale_check.setChecked(bool(bar.get('enabled')))
+        self.scale_backdrop_check.setChecked(bool(bar.get('backdrop', True)))
         try:
             self.scale_length_spin.setValue(int(float(bar.get('length_nm', 500))))
         except (TypeError, ValueError):
@@ -189,6 +202,7 @@ class ExportPresetDialog(QDialog):
         self.scale_font_spin.setValue(int(bar.get('font_size', 10)))
         ruler = preset.get('ruler') or {}
         self.ruler_check.setChecked(bool(ruler.get('enabled', True)))
+        self.ruler_backdrop_check.setChecked(bool(ruler.get('backdrop', True)))
         self._ruler_colour = str(ruler.get('color') or '')
         self._update_ruler_colour_button()
         self.ruler_font_spin.setValue(int(ruler.get('font_size', 9)))
@@ -275,12 +289,14 @@ class ExportPresetDialog(QDialog):
                 'color': self._scale_colour,
                 'line_width': float(self.scale_width_spin.value()),
                 'font_size': self.scale_font_spin.value(),
+                'backdrop': self.scale_backdrop_check.isChecked(),
             },
             'ruler': {
                 'enabled': self.ruler_check.isChecked(),
                 'color': self._ruler_colour,
                 'font_size': self.ruler_font_spin.value(),
                 'line_width': float(self.ruler_width_spin.value()),
+                'backdrop': self.ruler_backdrop_check.isChecked(),
             },
         }
 

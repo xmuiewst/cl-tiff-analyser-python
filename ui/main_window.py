@@ -1467,9 +1467,10 @@ class MainWindow(QMainWindow):
                           color=line, fontsize=size, fontweight=weight,
                           fontfamily=family, ha='center', va='bottom',
                           zorder=17,
-                          bbox=dict(boxstyle='round,pad=0.25',
-                                    facecolor=font_backdrop, edgecolor='none',
-                                    alpha=0.75))
+                          bbox=(dict(boxstyle='round,pad=0.25',
+                                     facecolor=font_backdrop, edgecolor='none',
+                                     alpha=0.75)
+                                if style.get('backdrop', True) else None))
 
     def _render_map_figure(self, payload: dict, path: str,
                            rulers: list | None = None) -> None:

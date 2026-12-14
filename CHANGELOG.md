@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.7.0] - 2026-12-13
+
+### Added
+
+- The translucent plate behind a ruler or scale-bar label can be switched off in the
+  preset, for both labels independently. A plate reads better over busy data; bare
+  text suits a clean background.
+
 ## [4.6.0] - 2026-12-13
 
 ### Fixed

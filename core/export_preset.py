@@ -10,6 +10,7 @@ SCALE_BAR_DEFAULTS = {
     'color': '',
     'line_width': 2.0,
     'font_size': 10,
+    'backdrop': True,
 }
 
 RULER_DEFAULTS = {
@@ -17,6 +18,7 @@ RULER_DEFAULTS = {
     'color': '',
     'font_size': 9,
     'line_width': 1.8,
+    'backdrop': True,
 }
 
 SCALE_POSITIONS = (
@@ -56,6 +58,7 @@ def _merge_ruler(raw) -> dict:
     if isinstance(raw, dict):
         merged.update({k: v for k, v in raw.items() if k in RULER_DEFAULTS})
     merged['enabled'] = bool(merged['enabled'])
+    merged['backdrop'] = bool(merged.get('backdrop', True))
     merged['color'] = str(merged.get('color') or '')
     try:
         merged['font_size'] = max(4, min(48, int(merged['font_size'])))
@@ -93,6 +96,7 @@ def _merge_scale_bar(raw) -> dict:
     except (TypeError, ValueError):
         merged['font_size'] = SCALE_BAR_DEFAULTS['font_size']
     merged['enabled'] = bool(merged['enabled'])
+    merged['backdrop'] = bool(merged.get('backdrop', True))
     merged['color'] = str(merged.get('color') or SCALE_BAR_DEFAULTS['color'])
     return merged
 
@@ -224,11 +228,12 @@ def draw_scale_bar(axes, preset: dict, width_um: float) -> None:
               fontweight='bold' if preset.get('bold') else 'normal',
               fontfamily=(preset.get('font_family') or None),
               ha='center', va=vertical, clip_on=False, zorder=20,
-              bbox=dict(boxstyle='round,pad=0.25', edgecolor='none',
-                        facecolor=('#ffffff'
-                                   if str(color).lower() != '#ffffff'
-                                   else '#0f141b'),
-                        alpha=0.75))
+              bbox=(dict(boxstyle='round,pad=0.25', edgecolor='none',
+                         facecolor=('#ffffff'
+                                    if str(color).lower() != '#ffffff'
+                                    else '#0f141b'),
+                         alpha=0.75)
+                    if bar.get('backdrop', True) else None))
 
 
 def apply_to_figure(figure, preset: dict | None = None) -> str:
