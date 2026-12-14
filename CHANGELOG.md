@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.13.0] - 2026-12-14
+**中文** · **English**
+
+### Fixed / 修复
+
+- The display-range slider froze after switching mapping. The stored range belonged to
+  the previous mapping (e.g. 283-714 nm for Peak WL) while the new data spanned
+  3.1e5-4.2e5; both handles were clamped onto the left end, so dragging did nothing and
+  the map rendered flat. The range is now cleared whenever the data domain changes -
+  mapping switch, band change, smoothing, denoise, ROI change or a new file - and the
+  slider reopens at the full range. Applies to the total and the ROI slider alike.
+  / 切换映射后强度滑条会卡死。存的范围还是上一个映射的（如 Peak WL 的 283-714 nm），
+  而新数据是 3.1e5-4.2e5，两个柄都被夹到最左端，拖不动、图也变成一片平色。现在数据范围一变
+  （切映射、改波段、平滑、降噪、改 ROI、导入新文件）就清掉旧范围，滑条回到整个数据区间。
+  主图和 ROI 滑条都适用。
+
 ## [5.12.0] - 2026-12-14
 **中文** · **English**
 

@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import theme
 from ui.main_window import MainWindow
 
-APP_VERSION = '5.12'
+APP_VERSION = '5.13'
 
 CHECKS: list = []
 

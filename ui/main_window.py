@@ -38,6 +38,14 @@ ANALYSIS_OPTIONS = [
 
 SLOW_MODES = {'fwhm', 'fwhm_gauss', 'fwhm_lorentz', 'fit_rsquare'}
 
+
+def _domain_changed(before: tuple, after: tuple) -> bool:
+    for a, b in zip(before, after):
+        if abs(a - b) > 1e-6 * max(1.0, abs(a), abs(b)):
+            return True
+    return False
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -63,6 +71,8 @@ class MainWindow(QMainWindow):
         self.measures: list[dict] = []
         self.total_range: tuple | None = None
         self.roi_range: tuple | None = None
+        self._total_domain: tuple | None = None
+        self._roi_domain: tuple | None = None
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
         self._band_timer = QTimer(self)
@@ -711,6 +721,10 @@ class MainWindow(QMainWindow):
         self.wl_max_slider.setValue(high)
         self.wl_min_label.setText(f'Min WL: {low}')
         self.wl_max_label.setText(f'Max WL: {high}')
+        self.total_range = None
+        self.roi_range = None
+        self._total_domain = None
+        self._roi_domain = None
         self.total_map.view.set_roi(None)
         self.roi_map.view.set_roi(None)
         self.roi_status.setText('ROI: not set')
@@ -1035,7 +1049,28 @@ class MainWindow(QMainWindow):
         finite = values[np.isfinite(values)]
         data_low = float(finite.min()) if finite.size else 0.0
         data_high = float(finite.max()) if finite.size else 1.0
-        chosen = self.total_range if panel is self.total_map else self.roi_range
+        domain = (data_low, data_high)
+        if panel is self.total_map:
+            previous = self._total_domain
+            self._total_domain = domain
+            if previous is None or _domain_changed(previous, domain):
+                self.total_range = None
+            chosen = self.total_range
+        else:
+            previous = self._roi_domain
+            self._roi_domain = domain
+            if previous is None or _domain_changed(previous, domain):
+                self.roi_range = None
+            chosen = self.roi_range
+        if chosen is not None:
+            chosen = (max(data_low, min(data_high, chosen[0])),
+                      max(data_low, min(data_high, chosen[1])))
+            if chosen[1] <= chosen[0]:
+                chosen = None
+            elif panel is self.total_map:
+                self.total_range = chosen
+            else:
+                self.roi_range = chosen
         low = data_low if chosen is None else chosen[0]
         high = data_high if chosen is None else chosen[1]
         panel.view.set_image(values, colormap, low, high)
