@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-13
+
+### Fixed
+
+- The update helper polled a hard-coded executable name instead of the one passed
+  in, so on any build whose executable was named differently it waited out the full
+  timeout before installing. It now uses the name it was given.
+- The helper now ends any surviving process before running the installer, and
+  relaunches by falling back to a wildcard when the expected name is gone. The
+  timeout dropped from 60 to 30 seconds.
+- The generated script double-spaced its lines because the write converted the
+  line endings a second time.
+
 ## [4.3.0] - 2026-12-13
 
 ### Added

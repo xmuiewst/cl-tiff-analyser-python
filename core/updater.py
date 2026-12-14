@@ -223,20 +223,26 @@ def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path
         'set /a TRIES=0',
         'timeout /t 2 /nobreak >nul',
         ':wait',
-        'tasklist /FI "IMAGENAME eq CL-Analyser.exe" 2>nul | find /I "CL-Analyser.exe" >nul',
+        'tasklist /FI "IMAGENAME eq %EXE%" 2>nul | find /I "%EXE%" >nul',
         'if not errorlevel 1 (',
         '    set /a TRIES+=1',
-        '    if !TRIES! GEQ 60 goto install',
+        '    if !TRIES! GEQ 30 goto install',
         '    timeout /t 1 /nobreak >nul',
         '    goto wait',
         ')',
         ':install',
+        'taskkill /F /IM "%EXE%" >nul 2>&1',
+        'timeout /t 1 /nobreak >nul',
         '"%SETUP%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART',
         'timeout /t 3 /nobreak >nul',
-        'start "" "%APPDIR%\\%EXE%"',
+        'if exist "%APPDIR%\\%EXE%" (',
+        '    start "" "%APPDIR%\\%EXE%"',
+        ') else (',
+        '    for %%f in ("%APPDIR%\\*-Analyser.exe") do if exist "%%f" start "" "%%f"',
+        ')',
         'del "%~f0" 2>nul',
     ]
-    script.write_text('\r\n'.join(lines), encoding='ascii')
+    script.write_text('\r\n'.join(lines), encoding='ascii', newline='')
     return script
 
 
