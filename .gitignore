@@ -17,3 +17,5 @@ env/
 *.pdf
 .DS_Store
 Thumbs.db
+
+selftest-report.txt
