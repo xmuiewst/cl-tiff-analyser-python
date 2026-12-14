@@ -155,6 +155,7 @@ class ImageView(QWidget):
         return self._shape
     def set_image(self, array: np.ndarray, colormap: str = 'gray',
                   vmin: float | None = None, vmax: float | None = None) -> None:
+        self._label.setStyleSheet('')
         data = np.asarray(array)
         if data.ndim == 3 and data.shape[2] == 3:
             rgb = np.clip(data, 0, 255).astype(np.uint8)
@@ -179,7 +180,7 @@ class ImageView(QWidget):
     def _redraw(self) -> None:
         if self._pixmap is None:
             return
-        label_size = self._label.size()
+        label_size = self._label.contentsRect().size()
         if label_size.width() < 4 or label_size.height() < 4:
             return
         bar_width = 58 if self._show_bar else 0

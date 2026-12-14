@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.12.0] - 2026-12-14
+**中文** · **English**
+
+### Fixed / 修复
+
+- Maps were clipped by 20 px on every side. `clear(placeholder)` gave the QLabel an
+  inline stylesheet with `padding: 20px`, and setting an image never removed it - so the
+  label's content rect was 40 px smaller than its size while the canvas was composed at
+  the full size. QLabel centred that canvas and cut 20 px from each edge, which is what
+  looked like the map being trimmed at the top and bottom.
+  / 地图四周被裁掉 20px。`clear(placeholder)` 给 QLabel 设了 `padding: 20px` 的内联样式，
+  导入图片时没清掉——结果 label 内容区比控件小 40px，而画布按控件尺寸合成，QLabel 居中显示时
+  四周各裁 20px。上下被截断就是这么来的。
+- The canvas is now composed at the label's contents rect, and set_image clears the
+  placeholder stylesheet.
+  / 画布改按 label 内容区尺寸合成，set_image 时清掉占位样式。
+
 ## [5.11.0] - 2026-12-14
 **中文** · **English**
 
