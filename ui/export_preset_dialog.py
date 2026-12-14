@@ -133,8 +133,8 @@ class ExportPresetDialog(QDialog):
         self.nudge_label.setMinimumWidth(64)
         for text, delta, tip in (('←', (-0.02, 0.0), 'move left'),
                                  ('→', (0.02, 0.0), 'move right'),
-                                 ('↑', (0.0, -0.02), 'move up'),
-                                 ('↓', (0.0, 0.02), 'move down')):
+                                 ('↑', (0.0, 0.02), 'move up'),
+                                 ('↓', (0.0, -0.02), 'move down')):
             button = QPushButton(text)
             button.setFixedWidth(30)
             button.setToolTip(tip)
@@ -252,8 +252,8 @@ class ExportPresetDialog(QDialog):
             self.scale_colour_button.setText('Bar colour  (follows text)')
 
     def _nudge(self, dx: float, dy: float) -> None:
-        self._offset = [max(-0.45, min(0.45, self._offset[0] + dx)),
-                        max(-0.45, min(0.45, self._offset[1] + dy))]
+        self._offset = [max(-0.40, min(0.40, self._offset[0] + dx)),
+                        max(-0.40, min(0.40, self._offset[1] + dy))]
         self._sync_nudge_label()
         self._refresh_preview()
 
