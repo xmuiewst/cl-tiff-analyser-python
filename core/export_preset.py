@@ -126,17 +126,9 @@ def load() -> dict:
 
 
 def save(preset: dict) -> None:
-    path = settings_path()
-    try:
-        data = json.loads(path.read_text(encoding='utf-8'))
-    except Exception:
-        data = {}
-    data['export_preset'] = {k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS}
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2), encoding='utf-8')
-    except Exception:
-        pass
+    from core import settings
+    settings.write_section(
+        'export_preset', {k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS})
 
 
 def available_fonts() -> list:

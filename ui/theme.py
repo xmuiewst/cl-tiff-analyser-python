@@ -183,12 +183,9 @@ def load_settings() -> dict:
 
 
 def save_settings(data: dict) -> None:
-    path = _settings_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2), encoding='utf-8')
-    except Exception:
-        pass
+    from core import settings
+    for key, value in data.items():
+        settings.write_section(key, value)
 
 
 def system_scheme() -> str:

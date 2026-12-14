@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.0] - 2026-12-13
+
+### Fixed
+
+- Export presets could vanish on their own. Three modules each did a read, modify
+  and write of the same settings.json with no lock: when the theme poller read while
+  a preset write was in flight it got a partial file, treated it as empty, and wrote
+  back only the theme. All three go through core.settings now, which locks and
+  replaces the file atomically.
+
 ## [4.7.0] - 2026-12-13
 
 ### Added
