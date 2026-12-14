@@ -11,11 +11,33 @@ deliberately light.
 - Please do not attach full acquisitions to an issue unless they are small. A
   screenshot of the window plus the numeric output is usually enough.
 
+## Releasing
+
+Every release must carry **two copies of the installer**, identical in content:
+
+| Asset | Who asks for it |
+| --- | --- |
+| `cl_tiff_analyser_setup.exe` | builds from 4.0 onward |
+| `odemis_tiff_analyser_setup.exe` | anything older, which predates the rename |
+
+The repository rename redirects old URLs, but an asset name is not a URL: a build
+that asks for the old file name gets a 404 unless that name exists on the release.
+The workflow copies the installer under the legacy name and fails the build if the
+two hashes differ; upload both when publishing.
+
+```bash
+gh release create vX.Y --title "CL TIFF Analyser vX.Y" --notes-file NOTES.md \
+  output/cl_tiff_analyser_setup.exe output/odemis_tiff_analyser_setup.exe
+```
+
+The updater itself also falls back through both names, so a release that forgets
+one still works for builds that know the other.
+
 ## Setting up
 
 ```bash
-git clone https://github.com/xmuiewst/odemis-tiff-analyser-install.git
-cd odemis-tiff-analyser-install
+git clone https://github.com/xmuiewst/cl-tiff-analyser-install.git
+cd cl-tiff-analyser-install
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt

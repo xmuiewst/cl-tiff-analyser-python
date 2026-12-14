@@ -16,6 +16,7 @@ REPOSITORY = 'xmuiewst/cl-tiff-analyser-install'
 RELEASES_API = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
 RELEASES_PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
 ASSET_NAME = 'cl_tiff_analyser_setup.exe'
+LEGACY_ASSET_NAMES = ('odemis_tiff_analyser_setup.exe',)
 USER_AGENT = 'CL-Analyser'
 
 SNOOZE_OPTIONS = (('day', 1, 'one day'), ('week', 7, 'one week'), ('month', 30, 'one month'))
@@ -125,6 +126,12 @@ def asset_url(tag: str) -> str:
             f'{tag}/{ASSET_NAME}')
 
 
+def asset_urls(tag: str) -> list:
+    """Newest name first, then the names older builds ask for."""
+    return [f'https://github.com/{REPOSITORY}/releases/download/{tag}/{name}'
+            for name in (ASSET_NAME,) + LEGACY_ASSET_NAMES]
+
+
 def check(current: str, timeout: float = 8.0) -> dict | None:
     """Return release details when a newer version exists and is not snoozed."""
     tag = None
@@ -168,6 +175,7 @@ def check(current: str, timeout: float = 8.0) -> dict | None:
         'url': f'https://github.com/{REPOSITORY}/releases/tag/{tag}',
         'notes': notes,
         'asset': (find_asset(release) if release else None) or asset_url(tag),
+        'asset_fallbacks': asset_urls(tag),
         'published': published,
     }
 

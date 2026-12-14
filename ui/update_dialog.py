@@ -101,14 +101,23 @@ class UpdateDialog(QDialog):
         target = Path(tempfile.gettempdir()) / (url.rsplit('/', 1)[-1]
                                                  or 'odemis_setup.exe')
 
+        candidates = [url]
+        for extra in (self._info.get('asset_fallbacks') or []):
+            if extra not in candidates:
+                candidates.append(extra)
+
         def worker():
-            try:
-                if target.exists():
-                    target.unlink()
-                updater.download(url, target, self._record_progress)
-                self._result = target
-            except Exception as error:
-                self._result = error
+            last = None
+            for candidate in candidates:
+                try:
+                    if target.exists():
+                        target.unlink()
+                    updater.download(candidate, target, self._record_progress)
+                    self._result = target
+                    return
+                except Exception as error:
+                    last = error
+            self._result = last if last is not None else RuntimeError('no asset url')
 
         self._result = None
         self._progress_state = (0, 0)
