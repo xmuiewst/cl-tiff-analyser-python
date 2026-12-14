@@ -1487,8 +1487,15 @@ class MainWindow(QMainWindow):
             label = item.get('label') or ''
             shift = item.get('label_offset') or (2.0, -1.5)
             if label:
-                axes.text((x0 + x1) / 2 + shift[0] * step,
-                          (y0 + y1) / 2 + shift[1] * step, label,
+                label_x = (x0 + x1) / 2 + shift[0] * step
+                label_y = (y0 + y1) / 2 + shift[1] * step
+                x_lo, x_hi = sorted(axes.get_xlim())
+                y_lo, y_hi = sorted(axes.get_ylim())
+                pad_x = (x_hi - x_lo) * 0.04
+                pad_y = (y_hi - y_lo) * 0.06
+                label_x = max(x_lo + pad_x, min(x_hi - pad_x, label_x))
+                label_y = max(y_lo + pad_y, min(y_hi - pad_y, label_y))
+                axes.text(label_x, label_y, label,
                           color=line, fontsize=size, fontweight=weight,
                           fontfamily=family, ha='center', va='bottom',
                           zorder=17,

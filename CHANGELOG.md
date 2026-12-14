@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.6.0] - 2026-12-13
+**中文** · **English**
+
+### Fixed / 修复
+
+- A ruler label dragged towards the edge was drawn outside the axes and clipped away,
+  so a ruler on a long image could lose its number entirely. The label is now held
+  inside the axes with a margin.
+  / 标尺标签拖到边缘时会画到轴外被裁掉，长图上的标尺可能整个数字都看不见。现在标签会被
+  限制在轴内并留出边距。
+
 ## [5.5.0] - 2026-12-13
 
 ### Fixed
