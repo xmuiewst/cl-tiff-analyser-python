@@ -208,36 +208,45 @@ def download(url: str, dest: Path, progress=None, timeout: float = 60.0) -> Path
     return dest
 
 
+def _no_window_flags() -> int:
+    """CREATE_NO_WINDOW, never DETACHED_PROCESS.
+
+    A detached process has no console, so cmd assigns a fresh console to every
+    console child it starts - tasklist and find each get one, which is the black
+    window users see. Those children then inherit that console instead of the pipe
+    cmd meant to give them, and on some Windows builds find blocks forever with no
+    EOF, so the batch never reaches the install step. CREATE_NO_WINDOW hides the
+    console without detaching, and no extra console is created.
+    """
+    return getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000)
+
+
 def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path:
     """Wait for this process to exit, install silently, then relaunch."""
     script = Path(tempfile.gettempdir()) / f'cl_update_{int(time.time())}.bat'
     lines = [
         '@echo off',
-        'setlocal enabledelayedexpansion',
+        'setlocal',
         f'set "SETUP={setup_path}"',
         f'set "APPDIR={app_dir}"',
         f'set "EXE={exe_name}"',
-        'set /a TRIES=0',
-        'timeout /t 2 /nobreak >nul',
-        ':wait',
-        'tasklist /FI "IMAGENAME eq %EXE%" 2>nul | find /I "%EXE%" >nul',
-        'if not errorlevel 1 (',
-        '    set /a TRIES+=1',
-        '    if !TRIES! GEQ 3 goto install',
-        '    timeout /t 1 /nobreak >nul',
-        '    goto wait',
-        ')',
-        ':install',
+        f'set "LOG=%TEMP%\\cl_update_{int(time.time())}.log"',
+        'call :note start',
+        f'ping -n 3 127.0.0.1 >nul',
         'taskkill /F /IM "%EXE%" >nul 2>&1',
-        'timeout /t 1 /nobreak >nul',
+        'call :note killed rc=%errorlevel%',
+        'ping -n 2 127.0.0.1 >nul',
         '"%SETUP%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART',
-        'timeout /t 3 /nobreak >nul',
-        'if exist "%APPDIR%\\%EXE%" (',
-        '    start "" "%APPDIR%\\%EXE%"',
-        ') else (',
-        '    for %%f in ("%APPDIR%\\*-Analyser.exe") do if exist "%%f" start "" "%%f"',
-        ')',
+        'call :note setup rc=%errorlevel%',
+        'ping -n 4 127.0.0.1 >nul',
+        'if exist "%APPDIR%\\%EXE%" start "" "%APPDIR%\\%EXE%"',
+        'if not exist "%APPDIR%\\%EXE%" for %%f in ("%APPDIR%\\*-Analyser.exe") do if exist "%%f" start "" "%%f"',
+        'call :note done',
         'del "%~f0" 2>nul',
+        'exit /b 0',
+        ':note',
+        'echo [%DATE% %TIME%] %* >> "%LOG%"',
+        'exit /b 0',
     ]
     script.write_text('\r\n'.join(lines), encoding='ascii', newline='')
     return script
@@ -262,7 +271,7 @@ def apply_update(setup_path: Path, app_dir: Path | None = None,
     target_exe = exe_name or exe.name
     script = build_install_script(setup_path, target_dir, target_exe)
     subprocess.Popen(['cmd', '/c', str(script)],
-                     creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0))
+                     creationflags=_no_window_flags())
 
 def is_frozen() -> bool:
     return bool(getattr(sys, 'frozen', False))

@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.3.0] - 2026-12-13
+
+### Fixed
+
+- The update helper was launched with DETACHED_PROCESS. A detached process has no
+  console, so cmd assigned a fresh one to every console child it started - tasklist
+  and find each got a window of their own, and on some Windows builds find then
+  blocked with no EOF, leaving the batch stuck before it ever reached the installer.
+  That is the black window people saw, and why nothing was ever installed.
+- The helper now launches with CREATE_NO_WINDOW, which hides the console without
+  detaching (measured: zero extra consoles), and the batch itself no longer uses any
+  pipe, timeout or find - delays are ping, cleanup is taskkill, and each step is
+  written to %TEMP%\cl_update_<stamp>.log so a failure leaves evidence.
+
 ## [5.2.0] - 2026-12-13
 
 ### Fixed
