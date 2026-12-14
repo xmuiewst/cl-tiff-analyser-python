@@ -229,7 +229,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 **快捷栏**（菜单栏下方）：`Select pixel` / `Select ROI` / `Line scan` / `Measure`。测量也可从右侧 Measurement 分组的 Measure 按钮启动。
 
-**标尺支持多个并存**：每次拖动生成一条，颜色自动轮换（青、黄、红、蓝、紫），中点标注距离。右侧 Measurement 分组列出所有标尺，每项右侧有 `x` 可单独删除，底部 `Clear all` 一次清空。
+**标尺支持多个并存**：每次拖动生成一条，颜色自动轮换（青、黄、红、蓝、紫），中点标注距离。右侧 Measurement 分组列出所有标尺，每项右侧有 `x` 可单独删除，底部 `Clear all` 一次清空，`Reset label positions` 一键把所有标签放回线旁（清掉拖动偏移）。
 
 两张地图都能量。在 ROI 图上拖时，坐标会自动换算成全图坐标存下来，所以同一条标尺在主图上显示的是全图位置，在 ROI 图上显示的是局部位置——只有整条落在 ROI 范围内的标尺才会出现在 ROI 图上。
 
@@ -248,6 +248,16 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 **切到 SEM 层时**（Display Mode 选 `SEM Survey` / `SEM Concurrent` / `Composited Preview`），地图上的 ROI 框、像素标记、扫描线和标尺都会收起，拾取同时关闭——SEM 是 512×384 的巡视图，光谱是 75×75，两套网格叠在一起只会误导。已量好的标尺不会丢，切回 `CL Band Intensity` 立刻重新显示，右侧 Measurement 列表里也一直在。
 
+### 8.1.1 显示范围滑条
+
+右侧 `Visualization Options` 里是两条独立的渐变滑条：`Display range - total` 和 `Display range - ROI`（框出 ROI 之后才出现）。两条各存各的范围，互不影响，同时作用于界面显示和导出的 PNG。
+
+- 拖动两端可拉窄颜色范围，看对比度
+- 刻度随当前数据现算（换映射、换文件、改波段都会变）
+- **数据范围一变（切映射、改波段、平滑、降噪、改 ROI、导入新文件），旧范围自动清掉，滑条回到整段数据区间**——不会出现「手柄卡在最左端拖不动」
+
+界面上的地图也显示比例尺：长度、位置、颜色、字号、衬底都跟随预设，主图和 ROI 图都有。
+
 ### 8.1 导出图片预设
 
 **Image Preset → Edit preset...** 打开预设对话框，设定一次、长期生效：
@@ -259,9 +269,9 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | Font size | 4–48 pt |
 | Bold text | 加粗开关 |
 | Resolution | 72–1200 dpi |
-| Grid lines | 网格开关 |
-| Scale bar | 比例尺开关，及下列五项 |
-| Measurement rulers | 把测量标尺画进导出图，及下列三项 |
+| Grid lines | 网格开关（画在图像之上，预览与导出一致）|
+| Scale bar | 比例尺开关，及下列五项；`Plate behind the bar label` 给标签垫半透明衬底 |
+| Measurement rulers | 把测量标尺画进导出图，及下列三项；`Plate behind ruler labels` 同理 |
 
 **标尺**需要先在界面上量好，导出时按预设的样式重画：
 
@@ -287,7 +297,9 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 顶部两个位置会把标签放在线的下方，避免与标题重叠。如果填的长度超过图像宽度的 85%，该比例尺不会绘制——那个尺寸在图里已经失去意义了。
 
-对话框下半部分是**实时预览**：改任何一项，预览图立刻重绘，所见即导出。设置保存到 `%APPDATA%\ODEMIS-Analyser\settings.json`。
+**Bar position 的四个角是基准位置**，下方的 `Nudge bar` 在此基础上微调：`←` `→` `↑` `↓` 每次移动 2%，中间显示当前偏移（`+8%, +10%`），`Center` 归零。偏移限制在 ±40% 以内，绘制时还会夹在画面内，比例尺及其标签不会跑到图外。
+
+对话框是**左右分栏**：左边控件放在可滚动区域里，右边是**实时预览**——直接用当前打开的那张图渲染（真实标题、色图、显示范围和物理比例尺），改任何一项立刻重绘，所见即导出。设置保存到 `%APPDATA%\CL-Analyser\settings.json`。
 
 **预设对程序里所有 PNG 导出生效**，不只是地图：
 
@@ -341,7 +353,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 真彩模式（`Peak WL` + `Visible`）不显示色标，因为波长到颜色的对应是固定的，标尺没有意义。
 
-下拉框始终反映实际使用的色图：`Visible` 只对 `Peak WL` 成立，用在其它的映射上会自动回退为 `Gray` 并把下拉一并切过去，不会出现「选了没反应」。
+下拉框始终反映实际使用的色图。`Visible` 只对 `Peak WL` 有意义：在其它映射下选它，程序会**把该面板的映射切到 `Peak WL`** 再上色，状态栏给一句提示；角度分辨（无波长轴）的数据则保持原样并提示改用 Turbo。
 
 
 
@@ -454,6 +466,8 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 **角分辨（AR）**：页名为 `Angle-resolved` 的文件自动识别。这类文件**没有波长标定**（`Spectrograph/@wavelength` 为 `0.0`），软件用**通道序号**（1…N）作轴并明确标注，绝不编造 400–800 nm。峰值图改名 **Peak Channel**，用非波长色图。
 
 **无页名文件**：TIFF 若没有 `PageName` 标签，读取器会把所有页当作光谱栈处理（兼容简化导出的文件）。
+
+**带 Anchor region 的文件**：加了校准框的采集会在 1024 个光谱页之后多出几页 `Anchor region`。读取时它不会进入光谱栈（通道数仍是 1024），导出 OME-TIFF 时也不写；各层的 `PhysicalSizeX/Y` 与 `PositionX/Y` 按每层自己的值保留，不会被 Anchor 的数值覆盖。
 
 ### 12. 结果可信度自检
 
@@ -594,7 +608,7 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 
 **Toolbar** (under the menu bar): `Select pixel` / `Select ROI` / `Line scan` / `Measure`. Measuring also starts from the Measure button in the Measurement group.
 
-**Rulers stack.** Each drag adds one, cycling through cyan, yellow, red, blue and purple, with the length printed at its midpoint. The Measurement group lists them all; the `x` on each row deletes that ruler, `Clear all` empties the list.
+**Rulers stack.** Each drag adds one, cycling through cyan, yellow, red, blue and purple, with the length printed at its midpoint. The Measurement group lists them all; the `x` on each row deletes that ruler, `Clear all` empties the list, and `Reset label positions` puts every label back beside its line, discarding dragged offsets.
 
 Both maps can be measured. A drag on the ROI map converts its local coordinates to full-image ones before storing, so the same ruler sits at its full-image position on the main map and at its local position on the ROI map - and only rulers lying entirely inside the ROI are drawn there.
 
@@ -613,6 +627,16 @@ When that field is **absent** (common on `Angle-resolved` data, and on some hand
 
 Pixels are honest; a plausible-looking wrong length is not.
 
+### Display range sliders
+
+`Visualization Options` holds two independent gradient sliders: `Display range - total` and `Display range - ROI` (the second appears once an ROI exists). Each keeps its own range; both drive the on-screen map and the exported PNG.
+
+- Drag either end to narrow the colour range and raise contrast
+- The scale is recomputed from the data at hand (mapping, file and band changes move it)
+- **Whenever the data domain changes - mapping, band, smoothing, denoise, ROI, new file - the old range is cleared and the slider reopens at the full range**, so the handles can never stick at the left end
+
+The maps on screen draw the scale bar too: length, position, colour, font size and plate follow the preset, on the main map and the ROI map alike.
+
 ### 10.1 Export image preset
 
 **Image Preset → Edit preset...** opens a preset that applies to every PNG you export:
@@ -624,9 +648,9 @@ Pixels are honest; a plausible-looking wrong length is not.
 | Font size | 4–48 pt |
 | Bold text | on or off |
 | Resolution | 72–1200 dpi |
-| Grid lines | on or off |
-| Scale bar | on, plus the five settings below |
-| Measurement rulers | draw the rulers onto the export, plus the three settings below |
+| Grid lines | on or off (drawn above the image; identical in preview and export) |
+| Scale bar | on, plus the five settings below; `Plate behind the bar label` puts a translucent plate behind the label |
+| Measurement rulers | draw the rulers onto the export, plus the three settings below; `Plate behind ruler labels` likewise |
 
 **Rulers** are measured in the window first, then redrawn at export time in the preset style:
 
@@ -652,7 +676,9 @@ The label sits just above the midpoint by default. If it covers something, **dra
 
 The two top positions put the label below the line so it cannot collide with the title. A length wider than 85% of the image is skipped - at that point it says nothing.
 
-The lower half of the dialog is a **live preview**: change anything and the sample redraws immediately. Settings persist in `%APPDATA%\ODEMIS-Analyser\settings.json`.
+The four corners are the anchor; the `Nudge bar` row moves the bar from there: `←` `→` `↑` `↓` by 2% a press, with the current offset shown beside it (`+8%, +10%`), and `Center` resets it. Offsets are capped at ±40% and clamped inside the axes when drawn, so the bar and its label cannot leave the picture.
+
+The dialog is **two columns**: the controls scroll on the left and on the right sits a **live preview** rendered from the map actually open - real caption, colormap, display range and physical scale bar. Change anything and it redraws at once, so what you see is what gets exported. Settings persist in `%APPDATA%\CL-Analyser\settings.json`.
 
 **The preset applies to every PNG the program writes**, not just maps:
 
@@ -726,6 +752,8 @@ All well below the limit, so the rejection works.
 | --- | --- |
 | `Visible (380-780)` | **Only meaningful with `Peak WL`.** Physically based colour |
 | Parula / Turbo / Jet / HSV / Gray / Hot / Bone | Any mapping |
+
+`Visible` only makes sense for `Peak WL`: picking it on another mapping **switches that panel's mapping to `Peak WL`** first and says so in the status bar. Angle-resolved data (no wavelength axis) keeps its mapping and is told to use Turbo instead.
 
 Out-of-range pixels are not silently flattened: below 380 nm uses a **UV end band** (black to magenta), above 780 nm an **IR end band** (dark red to brown), with colour still ramping inside each band.
 
@@ -876,6 +904,8 @@ The uninstaller is refreshed as part of the install, so nothing old is left behi
 
 **Files without page names**: if a TIFF has no `PageName` tag, the reader treats every page as a spectral slice, which keeps simply-written exports readable.
 
+**Files with an Anchor region**: an acquisition with a calibration frame carries a few extra `Anchor region` pages after the 1024 spectral ones. The reader leaves them out of the spectral stack (the band count stays 1024) and they are not written to the exported OME-TIFF; each layer keeps its own `PhysicalSizeX/Y` and `PositionX/Y`, never the anchor's.
+
 ### Sanity-checking a result
 
 1. **Look at the `R2` map**: dark regions mean the single-peak model does not apply, so FWHM there is not trustworthy.
@@ -930,7 +960,7 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 | Light | light, better for projectors and print |
 | Follow system | tracks the Windows dark/light setting and updates live |
 
-The choice is stored in `%APPDATA%\ODEMIS-Analyser\settings.json` and reused next launch. Widgets, plot backgrounds and tick colours all change together.
+The choice is stored in `%APPDATA%\CL-Analyser\settings.json` and reused next launch. Widgets, plot backgrounds and tick colours all change together.
 
 ![Light theme](docs/screenshot-light.png)
 
