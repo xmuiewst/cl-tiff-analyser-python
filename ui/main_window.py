@@ -481,7 +481,7 @@ class MainWindow(QMainWindow):
             self.display_combo.addItem(label, key)
         display_layout.addWidget(self.display_combo)
 
-        self.range_label = QLabel('Display range')
+        self.range_label = QLabel('Display range - total')
         self.range_label.setObjectName('statusHint')
         self.range_label.setVisible(False)
         display_layout.addWidget(self.range_label)
@@ -489,6 +489,15 @@ class MainWindow(QMainWindow):
         self.range_slider.setVisible(False)
         self.range_slider.valuesChanged.connect(self._on_range_changed)
         display_layout.addWidget(self.range_slider)
+
+        self.roi_range_label = QLabel('Display range - ROI')
+        self.roi_range_label.setObjectName('statusHint')
+        self.roi_range_label.setVisible(False)
+        display_layout.addWidget(self.roi_range_label)
+        self.roi_range_slider = RangeSlider()
+        self.roi_range_slider.setVisible(False)
+        self.roi_range_slider.valuesChanged.connect(self._on_roi_range_changed)
+        display_layout.addWidget(self.roi_range_slider)
         display_layout.addWidget(QLabel('Smoothing'))
         self.smooth_combo = QComboBox()
         for window, label in SMOOTHING_OPTIONS:
@@ -1025,24 +1034,35 @@ class MainWindow(QMainWindow):
                                 'caption': caption, 'units': units,
                                 'range': (low, high)}
         if panel is self.total_map:
-            self._sync_range_slider(data_low, data_high, (low, high), colormap)
+            self._sync_range_slider(self.range_slider, self.range_label,
+                                    data_low, data_high, (low, high), colormap)
+        else:
+            self._sync_range_slider(self.roi_range_slider, self.roi_range_label,
+                                    data_low, data_high, (low, high), colormap)
 
-    def _sync_range_slider(self, data_low: float, data_high: float,
-                           chosen: tuple, colormap: str) -> None:
-        slider = self.range_slider
+    def _sync_range_slider(self, slider, label, data_low: float,
+                           data_high: float, chosen: tuple,
+                           colormap: str) -> None:
         slider.blockSignals(True)
         slider.set_colormap(colormap)
         slider.setRange(data_low, data_high)
         slider.setValues(chosen[0], chosen[1])
         slider.blockSignals(False)
-        self.range_label.setVisible(data_high > data_low)
-        slider.setVisible(data_high > data_low)
+        usable = data_high > data_low
+        label.setVisible(usable)
+        slider.setVisible(usable)
 
     def _on_range_changed(self, low: float, high: float) -> None:
         if self.data is None:
             return
         self.total_range = (float(low), float(high))
         self._render_total()
+
+    def _on_roi_range_changed(self, low: float, high: float) -> None:
+        if self.data is None:
+            return
+        self.roi_range = (float(low), float(high))
+        self._render_roi()
 
     def _set_mapping(self, which: str, key: str) -> None:
         if self.data is None:

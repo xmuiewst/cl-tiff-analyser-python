@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.4.0] - 2026-12-13
+**中文** · **English**
+
+### Added / 新增
+
+- The ROI map gets its own display-range slider. The two ranges are independent: a
+  ROI often holds a much narrower spread than the whole field, so stretching the full
+  map washed the close-up out. The ROI slider appears once a region is framed.
+  / ROI 图有了独立的强度范围滑条，与主图互不影响。ROI 内的数值跨度通常比整幅小得多，
+  用主图的范围会把特写冲淡。框选 ROI 后该滑条才出现。
+
 ## [5.3.0] - 2026-12-13
 
 ### Fixed
