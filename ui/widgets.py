@@ -1,6 +1,6 @@
 from __future__ import annotations
 import numpy as np
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import (QColor, QIcon, QImage, QLinearGradient, QMouseEvent,
                          QPainter, QPen, QPixmap)
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
@@ -86,6 +86,7 @@ class ImageView(QWidget):
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setMinimumSize(220, 180)
         self._label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self._label.installEventFilter(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._label)
@@ -445,6 +446,11 @@ class ImageView(QWidget):
         if start != end:
             self.measureCompleted.emit(start[0], start[1], end[0], end[1])
         self._redraw()
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self._label and event.type() == QEvent.Type.Resize:
+            self._redraw()
+        return super().eventFilter(watched, event)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

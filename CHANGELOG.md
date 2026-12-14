@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.11.0] - 2026-12-14
+**中文** · **English**
+
+### Fixed / 修复
+
+- The map pixmap is redrawn when the label underneath changes size, not only when the
+  surrounding widget does. If a layout pass resized the label after the image had been
+  composed for the previous size, the old pixmap was shown centred and clipped at the
+  top and bottom - which is what an image looking trimmed vertically would be.
+  / 图像底下的 label 尺寸变化时也会重绘，不再只依赖外层控件尺寸变化。若布局在图像按旧尺寸合成
+  之后才调整 label，旧 pixmap 会居中显示、上下被裁——看起来就像图被纵向截断。
+
 ## [5.10.0] - 2026-12-14
 **中文** · **English**
 
