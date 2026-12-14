@@ -4,6 +4,29 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-12-13
+
+### Changed
+
+- Renamed from ODEMIS TIFF Analyser to CL TIFF Analyser. The tool is independent of
+  Delmic B.V.; using their product name as ours was a trademark risk that carried no
+  benefit. Repositories, the executable, the installer, the settings directory and
+  the preset tag all follow the new name.
+- Settings migrate from the old APPDATA directory on first launch, so presets and
+  theme survive the rename.
+
+### Fixed
+
+- The default Instrument block claimed `Manufacturer="Delmic" Model="SPARC"` when a
+  source file carried no instrument metadata, which stamped a false provenance onto
+  the export. It now says Unknown.
+
+### Unchanged
+
+- File compatibility is untouched: page names such as `Spectrum with Spectrometer`,
+  the OME 2012-06 namespace, `EmissionWavelength`, TiffData ordering and per-layer
+  geometry are byte-for-byte the same, so files still open in ODEMIS.
+
 ## [3.7.0] - 2026-12-13
 
 ### Fixed

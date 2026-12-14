@@ -12,18 +12,26 @@ import time
 import urllib.request
 from pathlib import Path
 
-REPOSITORY = 'xmuiewst/odemis-tiff-analyser-install'
+REPOSITORY = 'xmuiewst/cl-tiff-analyser-install'
 RELEASES_API = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
 RELEASES_PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
-ASSET_NAME = 'odemis_tiff_analyser_setup.exe'
-USER_AGENT = 'ODEMIS-Analyser'
+ASSET_NAME = 'cl_tiff_analyser_setup.exe'
+USER_AGENT = 'CL-Analyser'
 
 SNOOZE_OPTIONS = (('day', 1, 'one day'), ('week', 7, 'one week'), ('month', 30, 'one month'))
 
 
 def settings_path() -> Path:
     base = os.environ.get('APPDATA') or str(Path.home())
-    return Path(base) / 'ODEMIS-Analyser' / 'settings.json'
+    current = Path(base) / 'CL-Analyser' / 'settings.json'
+    legacy = Path(base) / 'ODEMIS-Analyser' / 'settings.json'
+    if not current.exists() and legacy.exists():
+        try:
+            current.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(legacy, current)
+        except Exception:
+            pass
+    return current
 
 
 def load_settings() -> dict:
@@ -197,7 +205,7 @@ def download(url: str, dest: Path, progress=None, timeout: float = 60.0) -> Path
 
 def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path:
     """Wait for this process to exit, install silently, then relaunch."""
-    script = Path(tempfile.gettempdir()) / f'odemis_update_{int(time.time())}.bat'
+    script = Path(tempfile.gettempdir()) / f'cl_update_{int(time.time())}.bat'
     lines = [
         '@echo off',
         'setlocal enabledelayedexpansion',
@@ -207,7 +215,7 @@ def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path
         'set /a TRIES=0',
         'timeout /t 2 /nobreak >nul',
         ':wait',
-        'tasklist /FI "IMAGENAME eq ODEMIS-Analyser.exe" 2>nul | find /I "ODEMIS-Analyser.exe" >nul',
+        'tasklist /FI "IMAGENAME eq CL-Analyser.exe" 2>nul | find /I "CL-Analyser.exe" >nul',
         'if not errorlevel 1 (',
         '    set /a TRIES+=1',
         '    if !TRIES! GEQ 60 goto install',

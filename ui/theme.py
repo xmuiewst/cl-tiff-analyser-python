@@ -1,4 +1,5 @@
-from __future__ import annotations
+
+import shutil
 import json
 import os
 from pathlib import Path
@@ -163,7 +164,15 @@ QDialog { background: @window_bg; }
 
 def _settings_path() -> Path:
     base = os.environ.get('APPDATA') or str(Path.home())
-    return Path(base) / 'ODEMIS-Analyser' / 'settings.json'
+    current = Path(base) / 'CL-Analyser' / 'settings.json'
+    legacy = Path(base) / 'ODEMIS-Analyser' / 'settings.json'
+    if not current.exists() and legacy.exists():
+        try:
+            current.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(legacy, current)
+        except Exception:
+            pass
+    return current
 
 
 def load_settings() -> dict:

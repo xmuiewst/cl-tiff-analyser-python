@@ -15,8 +15,8 @@ class WriteSummary:
 
 DEFAULT_INSTRUMENT = (
     '<Instrument ID="Instrument:0">'
-    '<Microscope Manufacturer="Delmic" Model="SPARC" />'
-    '<Detector ID="Detector:3" Model="Andor Newton" />'
+    '<Microscope Manufacturer="Unknown" Model="Unknown" />'
+    '<Detector ID="Detector:3" Model="Unknown" />'
     '</Instrument>'
 )
 

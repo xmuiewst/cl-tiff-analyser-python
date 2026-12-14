@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="assets/icon-256.png" width="96" alt="ODEMIS TIFF Analyser">
+  <img src="assets/icon-256.png" width="96" alt="CL TIFF Analyser">
 </p>
 
-<h1 align="center">odemis-tiff-analyser-python</h1>
+<h1 align="center">CL TIFF Analyser</h1>
 
 <p align="center">
-  读取、浏览、分析并回写 <b>ODEMIS / Delmic SPARC</b> 阴极发光（CL）光谱 TIFF 的桌面工具<br>
-  <sub>Source repository — a desktop tool for ODEMIS / Delmic SPARC cathodoluminescence spectral TIFF files</sub>
+  读取、浏览、分析并回写阴极发光（CL）光谱 TIFF 的桌面工具<br>
+  <sub>Source repository — a desktop tool for cathodoluminescence spectral TIFF files</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/xmuiewst/odemis-tiff-analyser-install/releases/latest/download/odemis_tiff_analyser_setup.exe">
+  <a href="https://github.com/xmuiewst/cl-tiff-analyser-install/releases/latest/download/cl_tiff_analyser_setup.exe">
     <img src="https://img.shields.io/badge/Download-Windows_installer_(66_MB)-2e7dff?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows">
   </a>
 </p>
@@ -18,15 +18,15 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776ab.svg?logo=python&logoColor=white" alt="Python 3.11+"></a>
-  <a href="https://github.com/xmuiewst/odemis-tiff-analyser-install/releases"><img src="https://img.shields.io/github/v/release/xmuiewst/odemis-tiff-analyser-install?label=version" alt="Version"></a>
+  <a href="https://github.com/xmuiewst/cl-tiff-analyser-install/releases"><img src="https://img.shields.io/github/v/release/xmuiewst/cl-tiff-analyser-install?label=version" alt="Version"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078d4.svg" alt="Platform">
 </p>
 
-> **普通用户请用安装版**：[odemis-tiff-analyser-install](https://github.com/xmuiewst/odemis-tiff-analyser-install) —— 双击即可安装，无需配置 Python。
+> **普通用户请用安装版**：[cl-tiff-analyser-install](https://github.com/xmuiewst/cl-tiff-analyser-install) —— 双击即可安装，无需配置 Python。
 >
 > **本仓库**面向需要阅读源码、二次开发或嵌入自有流程的开发者。
 
-> **End users: use the installer** — [odemis-tiff-analyser-install](https://github.com/xmuiewst/odemis-tiff-analyser-install), double-click and go, no Python setup.
+> **End users: use the installer** — [cl-tiff-analyser-install](https://github.com/xmuiewst/cl-tiff-analyser-install), double-click and go, no Python setup.
 >
 > **This repository** is for reading the source, extending it, or embedding it in a pipeline.
 
@@ -42,6 +42,8 @@
 
 <a id="中文文档"></a>
 ## 中文文档
+
+> **关于名称**：本项目与 Delmic B.V. 没有隶属、赞助或背书关系，ODEMIS 是 Delmic B.V. 的产品名称。本工具读取 ODEMIS 采集的 TIFF 并写出 ODEMIS 可直接打开的文件，这是格式兼容，不代表任何官方关联。
 
 ### 1. 这是什么
 
@@ -302,7 +304,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 ```json
 {
-  "kind": "odemis-tiff-analyser/image-preset",
+  "kind": "cl-tiff-analyser/image-preset",
   "version": 1,
   "background": "white",
   "font_family": "",
@@ -380,7 +382,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 | 所在目录 | 显示父文件夹名（如 `...\2025-11-05-paper-used`），悬停看完整路径，文字可选中复制 |
 | 概要 | 尺寸 `75 x 75, 1024 bands`、波段 `283.0-714.7 nm`、像素尺寸 `0.02 µm/px` |
 
-窗口标题也同步显示文件名：`ODEMIS TIFF Analyser - xxx.ome.tiff`。
+窗口标题也同步显示文件名：`CL TIFF Analyser - xxx.ome.tiff`。
 
 没有空间标定的文件，像素尺寸一行会写 `no spatial calibration`。
 
@@ -518,6 +520,8 @@ MIT，见 [LICENSE](LICENSE)。
 ---
 <a id="english"></a>
 ## English
+
+> **On the name**: this project is not affiliated with, endorsed by, or sponsored by Delmic B.V. ODEMIS is a product name of Delmic B.V. The tool reads TIFF files acquired through ODEMIS and writes files ODEMIS can open directly; that is format compatibility, not an official connection.
 
 ### What this is
 
@@ -786,7 +790,7 @@ Right column `Analysis` -> `Trend / fit panel` -> `Open`.
 | Folder | the parent folder (for example `...\2025-11-05-paper-used`); hover for the full path, text is selectable |
 | Summary | shape `75 x 75, 1024 bands`, range `283.0-714.7 nm`, pixel size `0.02 µm/px` |
 
-The window title carries the file name too: `ODEMIS TIFF Analyser - xxx.ome.tiff`.
+The window title carries the file name too: `CL TIFF Analyser - xxx.ome.tiff`.
 
 Files without a pixel size print `no spatial calibration` on that line.
 

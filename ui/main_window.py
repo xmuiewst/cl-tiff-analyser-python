@@ -40,7 +40,7 @@ SLOW_MODES = {'fwhm', 'fwhm_gauss', 'fwhm_lorentz', 'fit_rsquare'}
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('ODEMIS TIFF Analyser')
+        self.setWindowTitle('CL TIFF Analyser')
         self.resize(1500, 900)
         self.data = None
         self.denoised_cube = None
@@ -89,8 +89,8 @@ class MainWindow(QMainWindow):
     def _show_about(self) -> None:
         version = QApplication.applicationVersion()
         QMessageBox.about(
-            self, 'About ODEMIS TIFF Analyser',
-            f'<b>ODEMIS TIFF Analyser</b><br>Version {version}<br><br>'
+            self, 'About CL TIFF Analyser',
+            f'<b>CL TIFF Analyser</b><br>Version {version}<br><br>'
             'Reads, explores, analyses and writes back ODEMIS / Delmic SPARC<br>'
             'cathodoluminescence spectral TIFF files.<br><br>'
             'Author: Wang Sentong, Xiamen University<br>'
@@ -380,19 +380,19 @@ class MainWindow(QMainWindow):
         help_menu = bar.addMenu('&Help')
         docs = QAction('Documentation', self)
         docs.triggered.connect(lambda: self._open_url(
-            'https://github.com/xmuiewst/odemis-tiff-analyser-install#readme'))
+            'https://github.com/xmuiewst/cl-tiff-analyser-install#readme'))
         help_menu.addAction(docs)
         shortcuts = QAction('Keyboard shortcuts', self)
         shortcuts.triggered.connect(self._show_shortcuts)
         help_menu.addAction(shortcuts)
         issues = QAction('Report an issue', self)
         issues.triggered.connect(lambda: self._open_url(
-            'https://github.com/xmuiewst/odemis-tiff-analyser-install/issues'))
+            'https://github.com/xmuiewst/cl-tiff-analyser-install/issues'))
         help_menu.addAction(issues)
         help_menu.addSeparator()
         updates = QAction('Check for updates', self)
         updates.triggered.connect(lambda: self._open_url(
-            'https://github.com/xmuiewst/odemis-tiff-analyser-install/releases/latest'))
+            'https://github.com/xmuiewst/cl-tiff-analyser-install/releases/latest'))
         help_menu.addAction(updates)
         about = QAction('About', self)
         about.triggered.connect(self._show_about)
@@ -707,7 +707,7 @@ class MainWindow(QMainWindow):
             self.file_name_label.setText('No file loaded')
             self.file_path_label.setText('')
             self.file_detail_label.setText('')
-            self.setWindowTitle('ODEMIS TIFF Analyser')
+            self.setWindowTitle('CL TIFF Analyser')
             return
         name = self.data.fullpath.name
         parent = self.data.fullpath.parent
@@ -729,7 +729,7 @@ class MainWindow(QMainWindow):
         self.file_detail_label.setText(
             f'{rows} x {cols}, {bands} bands\n{axis_text}\n{pixel_text}')
         self.file_name_label.setToolTip(name)
-        self.setWindowTitle(f'ODEMIS TIFF Analyser - {name}')
+        self.setWindowTitle(f'CL TIFF Analyser - {name}')
 
     def _show_empty_state(self) -> None:
         self.total_map.view.clear(
@@ -1360,7 +1360,7 @@ class MainWindow(QMainWindow):
                         extra_settings=self.data.extra_settings,
                         geometry=self.data.layer_geometry)
                     note = ('SEM layers complete, spectrum zeroed outside the ROI. '
-                            'ODEMIS renders it with the geometry of the source file.')
+                            'renders it with the geometry of the source file.')
             except Exception as error:
                 QMessageBox.critical(self, 'Export failed', str(error))
                 return
@@ -1580,7 +1580,7 @@ class MainWindow(QMainWindow):
             row, col = self.selected_pixel
             spectrum = cube[row - 1, col - 1, :].astype(np.float64)
             with open(path, 'w', encoding='utf-8') as handle:
-                handle.write('# ODEMIS TIFF Analyser report\n')
+                handle.write('# CL TIFF Analyser report\n')
                 handle.write(f'# source,{self.data.fullpath}\n')
                 handle.write(f'# axis,{self.data.axis_label}\n')
                 handle.write(f'# bands,{self.data.num_wavelengths}\n')

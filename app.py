@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import theme
 from ui.main_window import MainWindow
 
-APP_VERSION = '3.7'
+APP_VERSION = '4.0'
 
 CHECKS: list = []
 
@@ -46,7 +46,7 @@ def _check_lzw(sample=None):
     import numpy as np
     import tifffile
     data = (np.arange(64, dtype=np.uint16).reshape(8, 8) * 7)
-    path = os.path.join(tempfile.gettempdir(), '_odemis_lzw.tif')
+    path = os.path.join(tempfile.gettempdir(), '_cl_lzw.tif')
     tifffile.imwrite(path, data, compression='lzw')
     back = tifffile.imread(path)
     os.remove(path)
@@ -208,7 +208,7 @@ def main() -> int:
     _install_exception_hook()
     app = QApplication(sys.argv)
     app.setOrganizationName('XMU')
-    app.setApplicationName('ODEMIS TIFF Analyser')
+    app.setApplicationName('CL TIFF Analyser')
     app.setApplicationVersion(APP_VERSION)
     icon = _icon_path()
     if icon:

@@ -40,7 +40,7 @@ BACKGROUNDS = (
 def settings_path() -> Path:
     import os
     base = os.environ.get('APPDATA') or str(Path.home())
-    return Path(base) / 'ODEMIS-Analyser' / 'settings.json'
+    return Path(base) / 'CL-Analyser' / 'settings.json'
 
 
 def _merge_scale_bar(raw) -> dict:
@@ -114,7 +114,7 @@ def available_fonts() -> list:
 
 
 def to_file(preset: dict, path) -> None:
-    payload = {'kind': 'odemis-tiff-analyser/image-preset', 'version': 1}
+    payload = {'kind': 'cl-tiff-analyser/image-preset', 'version': 1}
     payload.update({k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS})
     Path(path).write_text(json.dumps(payload, indent=2), encoding='utf-8')
 
@@ -124,7 +124,7 @@ def from_file(path) -> dict:
     if not isinstance(raw, dict):
         raise ValueError('the file does not contain a preset object')
     kind = raw.get('kind')
-    if kind and kind != 'odemis-tiff-analyser/image-preset':
+    if kind and kind != 'cl-tiff-analyser/image-preset':
         raise ValueError(f'unexpected preset kind: {kind}')
     merged = dict(DEFAULTS)
     merged.update({k: v for k, v in raw.items()
