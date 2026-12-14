@@ -664,6 +664,8 @@ class MainWindow(QMainWindow):
             if timer is not None:
                 timer.stop()
                 timer.timeout.disconnect()
+        if getattr(self, '_trend_dialog', None) is not None:
+            self._trend_dialog.close()
         super().closeEvent(event)
 
     def prepare_for_update(self) -> None:

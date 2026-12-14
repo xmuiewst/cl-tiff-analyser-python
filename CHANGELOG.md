@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.15.0] - 2026-12-14
+**中文** · **English**
+
+### Fixed / 修复
+
+- Closing the main window left a non-modal trend-fit panel open (5.14), so the
+  application could stay alive with only the panel on screen. The main window's
+  closeEvent closes it now; the saved points are kept.
+  / 主窗口关闭后，非模态的趋势拟合面板仍留在屏幕上（5.14 引入），程序可能只剩面板不退。现在主窗口
+  的 closeEvent 会把它一起关掉；已保存的点不受影响。
+
 ## [5.14.0] - 2026-12-14
 **中文** · **English**
 

@@ -1,0 +1,10 @@
+OK   numpy   numpy 2.4.6
+OK   scipy   scipy ok
+OK   tifffile   tifffile 2026.3.3
+OK   imagecodecs   imagecodecs 2026.3.6
+OK   LZW write and read   LZW write and read ok
+OK   matplotlib   matplotlib 3.11.2
+OK   Pillow   Pillow ok
+OK   read sample file   skipped, no file given
+
+passed 8/8
