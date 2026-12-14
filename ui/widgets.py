@@ -1,7 +1,8 @@
 from __future__ import annotations
 import numpy as np
-from PyQt6.QtCore import QPointF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import (QColor, QIcon, QImage, QLinearGradient, QMouseEvent,
+                         QPainter, QPen, QPixmap)
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib import colormaps
@@ -23,12 +24,17 @@ def _colormap_lut(colormap: str) -> np.ndarray:
     _LUT_CACHE[colormap] = lut
     return lut
 
-def render_scalar(values: np.ndarray, colormap: str = 'gray') -> np.ndarray:
+def render_scalar(values: np.ndarray, colormap: str = 'gray',
+                  vmin: float | None = None,
+                  vmax: float | None = None) -> np.ndarray:
     data = np.asarray(values, dtype=float)
     if not np.isfinite(data).all():
         data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
-    low = float(data.min())
-    high = float(data.max())
+    low = float(data.min()) if vmin is None else float(vmin)
+    high = float(data.max()) if vmax is None else float(vmax)
+    if high <= low:
+        low = float(data.min())
+        high = float(data.max())
     if high > low:
         scaled = (data - low) * (255.0 / (high - low))
     else:
@@ -72,6 +78,8 @@ class ImageView(QWidget):
         self._measures: list = []
         self._drag_start = None
         self._drag_current = None
+        self._label_drag = None
+        self._label_hits: list = []
         self._label = QLabel()
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setMinimumSize(220, 180)
@@ -137,17 +145,18 @@ class ImageView(QWidget):
         self._redraw()
     def image_shape(self) -> tuple[int, int]:
         return self._shape
-    def set_image(self, array: np.ndarray, colormap: str = 'gray') -> None:
+    def set_image(self, array: np.ndarray, colormap: str = 'gray',
+                  vmin: float | None = None, vmax: float | None = None) -> None:
         data = np.asarray(array)
         if data.ndim == 3 and data.shape[2] == 3:
             rgb = np.clip(data, 0, 255).astype(np.uint8)
             self._show_bar = False
         elif data.ndim == 2:
-            rgb = render_scalar(data, colormap)
+            rgb = render_scalar(data, colormap, vmin, vmax)
             finite = data[np.isfinite(data)]
             if finite.size:
-                self._vmin = float(finite.min())
-                self._vmax = float(finite.max())
+                self._vmin = float(finite.min()) if vmin is None else float(vmin)
+                self._vmax = float(finite.max()) if vmax is None else float(vmax)
             self._colormap = colormap
             self._show_bar = True
         else:
@@ -219,7 +228,7 @@ class ImageView(QWidget):
             for point in {start, end}:
                 centre = to_screen(point[0], point[1])
                 painter.drawEllipse(int(centre.x() - 5), int(centre.y() - 5), 10, 10)
-        def draw_measure(start, end, label, colour, alpha=255):
+        def draw_measure(start, end, label, colour, label_offset=None, alpha=255):
             p0 = to_screen(start[0], start[1])
             p1 = to_screen(end[0], end[1])
             colour.setAlpha(alpha)
@@ -232,13 +241,20 @@ class ImageView(QWidget):
                 centre = to_screen(point[0], point[1])
                 painter.drawEllipse(int(centre.x() - 4), int(centre.y() - 4), 8, 8)
             if label and start != end:
-                mid = QPointF((p0.x() + p1.x()) / 2, (p0.y() + p1.y()) / 2)
+                offset = label_offset or (2.0, -1.5)
+                scale = max(1.0, abs(self._scale))
+                mid = QPointF((p0.x() + p1.x()) / 2 + offset[0] * scale,
+                              (p0.y() + p1.y()) / 2 + offset[1] * scale)
                 painter.setPen(QPen(colour))
-                painter.drawText(QPointF(mid.x() + 6, mid.y() - 6), label)
+                painter.drawText(mid, label)
+                metrics = painter.fontMetrics()
+                self._label_hits.append((index, mid, metrics.boundingRect(label)))
 
-        for item in self._measures:
+        self._label_hits.clear()
+        for index, item in enumerate(self._measures):
             draw_measure(item['start'], item['end'], item.get('label', ''),
-                         QColor(item.get('color', '#06d6a0')))
+                         QColor(item.get('color', '#06d6a0')),
+                         item.get('label_offset'), index)
         if self._drag_start is not None and self._drag_current is not None:
             draw_measure(self._drag_start, self._drag_current, 'dragging...',
                          QColor('#06d6a0'), 160)
@@ -299,6 +315,12 @@ class ImageView(QWidget):
         if self._pixmap is None or event.button() != Qt.MouseButton.LeftButton:
             return
         if self._pick_mode == 'measure':
+            hit = self._label_at(event.position())
+            if hit is not None:
+                self._label_drag = {'index': hit,
+                                    'origin': event.position(),
+                                    'offset': self._measures[hit].get('label_offset') or (2.0, -1.5)}
+                return
             point = self._image_point(event)
             if point is None:
                 return
@@ -324,7 +346,22 @@ class ImageView(QWidget):
             self.measurePicked.emit(row, col)
         else:
             self.pixelClicked.emit(row, col)
+    def _label_at(self, position):
+        for index, centre, rect in self._label_hits:
+            area = rect.translated(int(centre.x()), int(centre.y()) - rect.height())
+            if area.contains(int(position.x()), int(position.y())):
+                return index
+        return None
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._label_drag is not None:
+            delta = event.position() - self._label_drag['origin']
+            base = self._label_drag['offset']
+            scale = max(1.0, abs(self._scale))
+            self._measures[self._label_drag['index']]['label_offset'] = (
+                base[0] + delta.x() / scale, base[1] + delta.y() / scale)
+            self._redraw()
+            return
         if self._drag_start is None:
             return
         point = self._image_point(event)
@@ -334,6 +371,9 @@ class ImageView(QWidget):
         self._redraw()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._label_drag is not None:
+            self._label_drag = None
+            return
         if self._drag_start is None or event.button() != Qt.MouseButton.LeftButton:
             return
         end = self._drag_current or self._drag_start
@@ -391,6 +431,131 @@ def colormap_preview(name: str, width: int = 72, height: int = 14) -> QPixmap:
     painter.end()
     return pixmap
 
+
+class RangeSlider(QWidget):
+    """Two-handle slider over a gradient, for choosing a display range."""
+
+    valuesChanged = pyqtSignal(float, float)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._minimum = 0.0
+        self._maximum = 1.0
+        self._low = 0.0
+        self._high = 1.0
+        self._colormap = 'viridis'
+        self._active = None
+        self.setMinimumHeight(44)
+        self.setMouseTracking(True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,
+                           QSizePolicy.Policy.Fixed)
+
+    def set_colormap(self, name: str) -> None:
+        if name and name != self._colormap:
+            self._colormap = name
+            self.update()
+
+    def setRange(self, minimum: float, maximum: float) -> None:
+        if maximum <= minimum:
+            maximum = minimum + 1.0
+        self._minimum = float(minimum)
+        self._maximum = float(maximum)
+        self._low = max(self._minimum, min(self._low, self._maximum))
+        self._high = max(self._low, min(self._high, self._maximum))
+        self.update()
+
+    def setValues(self, low: float, high: float) -> None:
+        low = max(self._minimum, min(float(low), self._maximum))
+        high = max(low, min(float(high), self._maximum))
+        if (low, high) == (self._low, self._high):
+            return
+        self._low, self._high = low, high
+        self.update()
+        self.valuesChanged.emit(self._low, self._high)
+
+    def values(self) -> tuple:
+        return self._low, self._high
+
+    def _track(self) -> QRectF:
+        margin = 12.0
+        return QRectF(margin, 10.0, max(1.0, self.width() - 2 * margin), 14.0)
+
+    def _fraction(self, value: float) -> float:
+        span = self._maximum - self._minimum
+        if span <= 0:
+            return 0.0
+        return (value - self._minimum) / span
+
+    def _value_at(self, x: float) -> float:
+        track = self._track()
+        if track.width() <= 0:
+            return self._minimum
+        fraction = (x - track.left()) / track.width()
+        fraction = max(0.0, min(1.0, fraction))
+        return self._minimum + fraction * (self._maximum - self._minimum)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        track = self._track()
+        lut = _colormap_lut(self._colormap)
+        gradient = QLinearGradient(track.left(), 0.0, track.right(), 0.0)
+        for index in range(0, 256, 16):
+            colour = QColor(int(lut[index][0]), int(lut[index][1]), int(lut[index][2]))
+            gradient.setColorAt(index / 255.0, colour)
+        gradient.setColorAt(1.0, QColor(int(lut[255][0]), int(lut[255][1]), int(lut[255][2])))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawRoundedRect(track, 3.0, 3.0)
+        low_x = track.left() + self._fraction(self._low) * track.width()
+        high_x = track.left() + self._fraction(self._high) * track.width()
+        painter.setBrush(QColor(15, 20, 27, 150))
+        if low_x > track.left():
+            painter.drawRect(QRectF(track.left(), track.top(),
+                                    low_x - track.left(), track.height()))
+        if high_x < track.right():
+            painter.drawRect(QRectF(high_x, track.top(),
+                                    track.right() - high_x, track.height()))
+        for x in (low_x, high_x):
+            pen = QPen(QColor('#2e7dff'))
+            pen.setWidth(3)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(x, track.top() - 4),
+                             QPointF(x, track.bottom() + 4))
+        painter.setPen(QColor('#8fa3ba'))
+        painter.drawText(QRectF(track.left(), track.bottom() + 6,
+                                track.width(), 18),
+                         int(Qt.AlignmentFlag.AlignLeft),
+                         f'{self._low:.4g}')
+        painter.drawText(QRectF(track.left(), track.bottom() + 6,
+                                track.width(), 18),
+                         int(Qt.AlignmentFlag.AlignRight),
+                         f'{self._high:.4g}')
+
+    def _nearest(self, x: float) -> str:
+        track = self._track()
+        low_x = track.left() + self._fraction(self._low) * track.width()
+        high_x = track.left() + self._fraction(self._high) * track.width()
+        return 'low' if abs(x - low_x) <= abs(x - high_x) else 'high'
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._active = self._nearest(event.position().x())
+            self._apply(event.position().x())
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._active is not None:
+            self._apply(event.position().x())
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        self._active = None
+
+    def _apply(self, x: float) -> None:
+        value = self._value_at(x)
+        if self._active == 'low':
+            self.setValues(min(value, self._high), self._high)
+        elif self._active == 'high':
+            self.setValues(self._low, max(value, self._low))
 
 def colormap_combo_entries(combo, options) -> None:
     combo.setIconSize(QSize(72, 14))

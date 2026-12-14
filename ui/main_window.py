@@ -22,7 +22,8 @@ from .map_panel import MapPanel
 from .spectrum_panel import SpectrumPanel
 from .trend_dialog import TrendDialog
 from . import theme
-from .widgets import MetricLabel, colormap_combo_entries
+from .widgets import (MetricLabel, RangeSlider,
+                      colormap_combo_entries)
 DISPLAY_MODES = [
     ('clband', 'CL Band Intensity'),
     ('survey', 'SEM Survey (as acquired)'),
@@ -60,6 +61,8 @@ class MainWindow(QMainWindow):
         self.roi_selected_pixel: tuple[int, int] | None = None
         self.selected_area = 'total_map'
         self.measures: list[dict] = []
+        self.total_range: tuple | None = None
+        self.roi_range: tuple | None = None
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
         self._band_timer = QTimer(self)
@@ -477,6 +480,15 @@ class MainWindow(QMainWindow):
         for key, label in DISPLAY_MODES:
             self.display_combo.addItem(label, key)
         display_layout.addWidget(self.display_combo)
+
+        self.range_label = QLabel('Display range')
+        self.range_label.setObjectName('statusHint')
+        self.range_label.setVisible(False)
+        display_layout.addWidget(self.range_label)
+        self.range_slider = RangeSlider()
+        self.range_slider.setVisible(False)
+        self.range_slider.valuesChanged.connect(self._on_range_changed)
+        display_layout.addWidget(self.range_slider)
         display_layout.addWidget(QLabel('Smoothing'))
         self.smooth_combo = QComboBox()
         for window, label in SMOOTHING_OPTIONS:
@@ -1000,11 +1012,37 @@ class MainWindow(QMainWindow):
             self.colormap_combo.blockSignals(False)
     def _show_scalar(self, panel: MapPanel, values: np.ndarray, colormap: str,
                      caption: str, units: str) -> None:
-        panel.view.set_image(values, colormap)
+        finite = values[np.isfinite(values)]
+        data_low = float(finite.min()) if finite.size else 0.0
+        data_high = float(finite.max()) if finite.size else 1.0
+        chosen = self.total_range if panel is self.total_map else self.roi_range
+        low = data_low if chosen is None else chosen[0]
+        high = data_high if chosen is None else chosen[1]
+        panel.view.set_image(values, colormap, low, high)
         panel.set_caption(caption)
         self._sync_panel_colormap(panel, colormap)
         panel.export_payload = {'values': values, 'colormap': colormap,
-                                'caption': caption, 'units': units}
+                                'caption': caption, 'units': units,
+                                'range': (low, high)}
+        if panel is self.total_map:
+            self._sync_range_slider(data_low, data_high, (low, high), colormap)
+
+    def _sync_range_slider(self, data_low: float, data_high: float,
+                           chosen: tuple, colormap: str) -> None:
+        slider = self.range_slider
+        slider.blockSignals(True)
+        slider.set_colormap(colormap)
+        slider.setRange(data_low, data_high)
+        slider.setValues(chosen[0], chosen[1])
+        slider.blockSignals(False)
+        self.range_label.setVisible(data_high > data_low)
+        slider.setVisible(data_high > data_low)
+
+    def _on_range_changed(self, low: float, high: float) -> None:
+        if self.data is None:
+            return
+        self.total_range = (float(low), float(high))
+        self._render_total()
 
     def _set_mapping(self, which: str, key: str) -> None:
         if self.data is None:
@@ -1383,13 +1421,53 @@ class MainWindow(QMainWindow):
                 panel.view._pixmap.save(path)
                 self._status(f'Image saved: {path}')
             return
+        if self.selected_area == 'roi_map':
+            rulers = self._roi_local_measures()
+        else:
+            rulers = list(self.measures)
         try:
-            self._render_map_figure(payload, path)
+            self._render_map_figure(payload, path, rulers)
         except Exception as error:
             QMessageBox.critical(self, 'Export failed', str(error))
             return
         self._status(f'Image saved: {path}')
-    def _render_map_figure(self, payload: dict, path: str) -> None:
+    def _draw_rulers(self, axes, rulers: list, preset: dict,
+                     shape: tuple, foreground: str) -> None:
+        style = preset.get('ruler') or {}
+        if not style.get('enabled', True) or not rulers:
+            return
+        from core.export_preset import ruler_color
+        colour = ruler_color(preset) if style.get('color') else None
+        family = (preset.get('font_family') or None)
+        size = int(style.get('font_size', 9))
+        width = float(style.get('line_width', 1.8))
+        weight = 'bold' if preset.get('bold') else 'normal'
+        rows, cols = shape
+        for item in rulers:
+            (r0, c0), (r1, c1) = item['start'], item['end']
+            if not all(1 <= r <= rows and 1 <= c <= cols
+                       for r, c in ((r0, c0), (r1, c1))):
+                continue
+            line = colour or item.get('color') or foreground
+            x0, y0 = c0 - 0.5, r0 - 0.5
+            x1, y1 = c1 - 0.5, r1 - 0.5
+            axes.plot([x0, x1], [y0, y1], color=line, linewidth=width,
+                      solid_capstyle='round', zorder=15)
+            for x, y in ((x0, y0), (x1, y1)):
+                axes.plot([x], [y], marker='o', markersize=width * 2.2,
+                          markerfacecolor=line, markeredgecolor=line, zorder=16)
+            label = item.get('label') or ''
+            shift = item.get('label_offset') or (2.0, -1.5)
+            if label:
+                axes.text((x0 + x1) / 2 + shift[0], (y0 + y1) / 2 + shift[1], label,
+                          color=line, fontsize=size, fontweight=weight,
+                          fontfamily=family, ha='center', va='bottom',
+                          zorder=17,
+                          bbox=dict(boxstyle='round,pad=0.2',
+                                    facecolor='none', edgecolor='none'))
+
+    def _render_map_figure(self, payload: dict, path: str,
+                           rulers: list | None = None) -> None:
         import matplotlib
         matplotlib.use('Agg')
         from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -1478,6 +1556,7 @@ class MainWindow(QMainWindow):
         bar_preset['scale_bar'] = dict(preset.get('scale_bar') or {},
                                        color=export_preset.scale_bar_color(preset))
         export_preset.draw_scale_bar(ax, bar_preset, extent[1] - extent[0])
+        self._draw_rulers(ax, rulers or [], preset, (rows, cols), foreground)
         fig.tight_layout()
         fig.savefig(path, dpi=dpi, facecolor=face, bbox_inches='tight',
                     transparent=(background == 'none'))

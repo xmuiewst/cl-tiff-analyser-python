@@ -261,6 +261,19 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | Resolution | 72–1200 dpi |
 | Grid lines | 网格开关 |
 | Scale bar | 比例尺开关，及下列五项 |
+| Measurement rulers | 把测量标尺画进导出图，及下列三项 |
+
+**标尺**需要先在界面上量好，导出时按预设的样式重画：
+
+| 项 | 作用 |
+| --- | --- |
+| Ruler colour | 线段与标签颜色；留空则跟随文字色（深底白、浅底黑）|
+| Ruler label size | 标签字号 4–48 pt |
+| Ruler thickness | 线宽 0.5–12 pt |
+
+**ROI 图导出时只画落在 ROI 内的标尺**，ROI 之外的那些自动跳过——主图上量了但不在选区里的尺子，不会出现在 ROI 的图里。
+
+导出后标尺的默认位置在中点右上方；如果在图上挡住了别的东西，可以**直接拖动标签**换位置，导出的图会跟着走。
 
 **比例尺**按 TIF 的真实物理尺寸绘制，不是装饰：填 `200 nm`，程序就用 `PhysicalSizeX` 换算出它在图上该有多长。
 
@@ -613,6 +626,19 @@ Pixels are honest; a plausible-looking wrong length is not.
 | Resolution | 72–1200 dpi |
 | Grid lines | on or off |
 | Scale bar | on, plus the five settings below |
+| Measurement rulers | draw the rulers onto the export, plus the three settings below |
+
+**Rulers** are measured in the window first, then redrawn at export time in the preset style:
+
+| Setting | Effect |
+| --- | --- |
+| Ruler colour | line and label colour; empty follows the text colour |
+| Ruler label size | 4–48 pt |
+| Ruler thickness | 0.5–12 pt |
+
+**A ROI export draws only the rulers that fall inside the ROI**; anything measured outside it is skipped, so a ruler on the main map never leaks into the close-up.
+
+The label sits just above the midpoint by default. If it covers something, **drag the label** and the exported figure follows.
 
 **The scale bar is drawn from the file's real pixel size**, not decorative: enter `200 nm` and it converts through `PhysicalSizeX` to the right on-image length.
 

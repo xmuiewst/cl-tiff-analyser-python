@@ -77,6 +77,28 @@ class ExportPresetDialog(QDialog):
         self.scale_check = QCheckBox('Scale bar')
         form.addRow('', self.scale_check)
 
+        self.ruler_check = QCheckBox('Measurement rulers')
+        self.ruler_check.setToolTip(
+            'Draw the rulers on exported maps. A ruler outside the region is skipped.')
+        form.addRow('', self.ruler_check)
+
+        self.ruler_colour_button = QPushButton('Ruler colour')
+        self.ruler_colour_button.clicked.connect(self._pick_ruler_colour)
+        form.addRow('', self.ruler_colour_button)
+        self._ruler_colour = ''
+
+        self.ruler_font_spin = QSpinBox()
+        self.ruler_font_spin.setRange(4, 48)
+        self.ruler_font_spin.setSuffix(' pt')
+        form.addRow('Ruler label size', self.ruler_font_spin)
+
+        self.ruler_width_spin = QDoubleSpinBox()
+        self.ruler_width_spin.setRange(0.5, 12.0)
+        self.ruler_width_spin.setSingleStep(0.5)
+        self.ruler_width_spin.setDecimals(1)
+        self.ruler_width_spin.setSuffix(' pt')
+        form.addRow('Ruler thickness', self.ruler_width_spin)
+
         self.scale_length_spin = QSpinBox()
         self.scale_length_spin.setRange(1, 100000)
         self.scale_length_spin.setSingleStep(50)
@@ -137,6 +159,9 @@ class ExportPresetDialog(QDialog):
         self.scale_position_combo.currentIndexChanged.connect(self._refresh_preview)
         self.scale_width_spin.valueChanged.connect(self._refresh_preview)
         self.scale_font_spin.valueChanged.connect(self._refresh_preview)
+        self.ruler_check.toggled.connect(self._refresh_preview)
+        self.ruler_font_spin.valueChanged.connect(self._refresh_preview)
+        self.ruler_width_spin.valueChanged.connect(self._refresh_preview)
         self._refresh_preview()
 
     def _load(self, preset: dict) -> None:
@@ -162,12 +187,33 @@ class ExportPresetDialog(QDialog):
         self._update_scale_colour_button()
         self.scale_width_spin.setValue(float(bar.get('line_width', 2.0)))
         self.scale_font_spin.setValue(int(bar.get('font_size', 10)))
+        ruler = preset.get('ruler') or {}
+        self.ruler_check.setChecked(bool(ruler.get('enabled', True)))
+        self._ruler_colour = str(ruler.get('color') or '')
+        self._update_ruler_colour_button()
+        self.ruler_font_spin.setValue(int(ruler.get('font_size', 9)))
+        self.ruler_width_spin.setValue(float(ruler.get('line_width', 1.8)))
 
     def _update_scale_colour_button(self) -> None:
         if self._scale_colour:
             self.scale_colour_button.setText(f'Bar colour  {self._scale_colour}')
         else:
             self.scale_colour_button.setText('Bar colour  (follows text)')
+
+    def _update_ruler_colour_button(self) -> None:
+        if self._ruler_colour:
+            self.ruler_colour_button.setText(f'Ruler colour  {self._ruler_colour}')
+        else:
+            self.ruler_colour_button.setText('Ruler colour  (follows text)')
+
+    def _pick_ruler_colour(self) -> None:
+        fallback = export_preset.resolve_foreground(self.preset())
+        chosen = QColorDialog.getColor(QColor(self._ruler_colour or fallback),
+                                       self, 'Ruler colour')
+        if chosen.isValid():
+            self._ruler_colour = chosen.name()
+            self._update_ruler_colour_button()
+            self._refresh_preview()
 
     def _pick_scale_colour(self) -> None:
         fallback = export_preset.resolve_foreground(self.preset())
@@ -229,6 +275,12 @@ class ExportPresetDialog(QDialog):
                 'color': self._scale_colour,
                 'line_width': float(self.scale_width_spin.value()),
                 'font_size': self.scale_font_spin.value(),
+            },
+            'ruler': {
+                'enabled': self.ruler_check.isChecked(),
+                'color': self._ruler_colour,
+                'font_size': self.ruler_font_spin.value(),
+                'line_width': float(self.ruler_width_spin.value()),
             },
         }
 

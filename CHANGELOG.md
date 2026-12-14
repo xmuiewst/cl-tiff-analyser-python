@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.0] - 2026-12-13
+
+### Added
+
+- A display-range slider with two handles over a gradient of the active colormap,
+  so faint structure can be lifted out of the noise or highlights tamed.
+- Measurement rulers can be drawn into exported maps, styled by the preset (colour,
+  label size, thickness) instead of cycling through a fixed palette. A ROI export
+  draws only the rulers lying inside it.
+- Ruler labels can be dragged in the window to get them clear of the data, and the
+  export honours the new position.
+
 ## [4.2.0] - 2026-12-13
 
 ### Fixed

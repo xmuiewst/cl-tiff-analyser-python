@@ -12,6 +12,13 @@ SCALE_BAR_DEFAULTS = {
     'font_size': 10,
 }
 
+RULER_DEFAULTS = {
+    'enabled': True,
+    'color': '',
+    'font_size': 9,
+    'line_width': 1.8,
+}
+
 SCALE_POSITIONS = (
     ('tl', 'Top left'),
     ('tr', 'Top right'),
@@ -28,6 +35,7 @@ DEFAULTS = {
     'grid': True,
     'transparent': False,
     'scale_bar': dict(SCALE_BAR_DEFAULTS),
+    'ruler': dict(RULER_DEFAULTS),
 }
 
 BACKGROUNDS = (
@@ -41,6 +49,28 @@ def settings_path() -> Path:
     import os
     base = os.environ.get('APPDATA') or str(Path.home())
     return Path(base) / 'CL-Analyser' / 'settings.json'
+
+
+def _merge_ruler(raw) -> dict:
+    merged = dict(RULER_DEFAULTS)
+    if isinstance(raw, dict):
+        merged.update({k: v for k, v in raw.items() if k in RULER_DEFAULTS})
+    merged['enabled'] = bool(merged['enabled'])
+    merged['color'] = str(merged.get('color') or '')
+    try:
+        merged['font_size'] = max(4, min(48, int(merged['font_size'])))
+    except (TypeError, ValueError):
+        merged['font_size'] = RULER_DEFAULTS['font_size']
+    try:
+        merged['line_width'] = max(0.5, min(12.0, float(merged['line_width'])))
+    except (TypeError, ValueError):
+        merged['line_width'] = RULER_DEFAULTS['line_width']
+    return merged
+
+
+def ruler_color(preset: dict) -> str:
+    color = (preset.get('ruler') or {}).get('color') or ''
+    return color.strip() or resolve_foreground(preset)
 
 
 def _merge_scale_bar(raw) -> dict:
@@ -87,6 +117,7 @@ def load() -> dict:
     merged.update({k: v for k, v in preset.items()
                    if k in DEFAULTS and k != 'scale_bar'})
     merged['scale_bar'] = _merge_scale_bar(preset.get('scale_bar'))
+    merged['ruler'] = _merge_ruler(preset.get('ruler'))
     return merged
 
 
@@ -130,6 +161,7 @@ def from_file(path) -> dict:
     merged.update({k: v for k, v in raw.items()
                    if k in DEFAULTS and k != 'scale_bar'})
     merged['scale_bar'] = _merge_scale_bar(raw.get('scale_bar'))
+    merged['ruler'] = _merge_ruler(raw.get('ruler'))
     merged['background'] = merged['background'] if merged['background'] in \
         [key for key, _ in BACKGROUNDS] else DEFAULTS['background']
     try:
