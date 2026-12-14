@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-13
+
+### Fixed
+
+- The update helper waited up to 30 seconds for the old process to exit before
+  installing, leaving a command window on screen that looked stuck - people closed
+  it, which aborted the update and left the batch file behind. It now waits 3
+  seconds and then ends whatever survives.
+
 ## [5.0.0] - 2026-12-13
 
 ### Changed

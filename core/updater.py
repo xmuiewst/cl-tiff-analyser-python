@@ -223,7 +223,7 @@ def build_install_script(setup_path: Path, app_dir: Path, exe_name: str) -> Path
         'tasklist /FI "IMAGENAME eq %EXE%" 2>nul | find /I "%EXE%" >nul',
         'if not errorlevel 1 (',
         '    set /a TRIES+=1',
-        '    if !TRIES! GEQ 30 goto install',
+        '    if !TRIES! GEQ 3 goto install',
         '    timeout /t 1 /nobreak >nul',
         '    goto wait',
         ')',
