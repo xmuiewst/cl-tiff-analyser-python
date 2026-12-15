@@ -4,6 +4,33 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.18.0] - 2026-12-15
+**中文** · **English**
+
+### Added / 新增
+
+- The legend now works like the scale bar: pick a corner (upper left / upper right /
+  lower left / lower right) and nudge it with ← → ↑ ↓ (2% a press, Center resets), in
+  the Spectrum tab of the preset. The export layout window and the preset preview follow.
+  / 图例现在和比例尺一样可选位置并微调：四个角任选，← → ↑ ↓ 每次 2%、Center 归零，在预设的
+  Spectrum 页签里设置；导出编排窗口和预设预览都跟着走。
+
+### Fixed / 修复
+
+- The peak/FWHM labels in the export layout window ignored the preset font. They were
+  drawn in matplotlib's default sans face at normal weight, whatever family and bold the
+  Spectrum preset named. They now follow the preset, and each label keeps its own size
+  and colour.
+  / 导出编排窗口里的峰值/半高宽标签没跟随预设字体：一直是 matplotlib 默认的无衬线体、常规
+  粗细，预设里选的字体和加粗对它们不起作用。现在跟随预设，每个标签自己的字号和颜色照旧可调。
+- Dragging a label in the preview did not follow the pointer. Only the invisible anchor
+  moved; the text stayed put until the next redraw (which is why touching the X/Y box
+  made it jump). The text position moves with the mouse now - in the export window, in
+  the ROI average window and in the spectrum panel, and Reset labels moves it back too.
+  / 预览里拖动标签不跟手：之前只动了看不见的锚点，文字要等下一次重绘（所以点一下 X/Y 框
+  才跳过去）。现在文字随鼠标移动——导出编排窗口、ROI 平均光谱窗口、光谱面板都一样，
+  Reset labels 也一并修好。
+
 ## [5.17.0] - 2026-12-15
 **中文** · **English**
 

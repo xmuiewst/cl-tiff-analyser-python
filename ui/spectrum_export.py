@@ -66,8 +66,11 @@ def labels_from_axes(axes):
     for text in axes.texts:
         if getattr(text, 'xy', None) is None or not text.get_text().strip():
             continue
-        found.append({'text': text.get_text(), 'x': float(text.xy[0]),
-                      'y': float(text.xy[1]), 'color': text.get_color(), 'size': None})
+        position = getattr(text, 'xyann', None)
+        if position is None or len(position) != 2:
+            position = text.xy
+        found.append({'text': text.get_text(), 'x': float(position[0]),
+                      'y': float(position[1]), 'color': text.get_color(), 'size': None})
     return found
 
 
@@ -116,6 +119,8 @@ def draw_spectrum(axes, plot, labels, style):
             axes.plot([peak.centre, peak.centre], [base, peak.amplitude + fit.baseline],
                       ':', color=colors['raw'], linewidth=0.9)
         plate = colors['plate'] if style.get('label_plate', True) else None
+        family = style.get('font_family') or None
+        weight = 'bold' if style.get('bold') else 'normal'
         for index, item in enumerate(labels):
             box = None
             if plate is not None:
@@ -123,7 +128,9 @@ def draw_spectrum(axes, plot, labels, style):
                            edgecolor=item['color'], alpha=PLATE_ALPHA)
             artist = axes.annotate(item['text'], xy=(float(item['x']), float(item['y'])),
                                    fontsize=int(item['size']), color=item['color'],
-                                   ha='center', va='bottom', bbox=box)
+                                   fontweight=weight, ha='center', va='bottom', bbox=box)
+            if family:
+                artist.set_fontfamily(family)
             artist._label_index = index
         axes.set_title(plot.title or f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}')
     else:
@@ -135,7 +142,8 @@ def draw_spectrum(axes, plot, labels, style):
     axes.set_ylabel(plot.ylabel)
     handles, _ = axes.get_legend_handles_labels()
     if len(handles) >= 2:
-        axes.legend(loc='upper right', fontsize=7)
+        loc, anchor = export_preset.legend_anchor(style)
+        axes.legend(loc=loc, bbox_to_anchor=anchor, fontsize=7)
     return labels or []
 
 

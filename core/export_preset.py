@@ -33,7 +33,16 @@ SPECTRUM_DEFAULTS = {
     'band': True,
     'label_plate': True,
     'legend_frame': True,
+    'legend_position': 'ur',
+    'legend_offset': [0.0, 0.0],
 }
+
+LEGEND_POSITIONS = (
+    ('ul', 'Upper left'),
+    ('ur', 'Upper right'),
+    ('ll', 'Lower left'),
+    ('lr', 'Lower right'),
+)
 
 SCALE_POSITIONS = (
     ('tl', 'Top left'),
@@ -66,7 +75,8 @@ def defaults() -> dict:
     preset = dict(DEFAULTS)
     preset['scale_bar'] = dict(SCALE_BAR_DEFAULTS)
     preset['ruler'] = dict(RULER_DEFAULTS)
-    preset['spectrum'] = dict(SPECTRUM_DEFAULTS)
+    preset['spectrum'] = dict(SPECTRUM_DEFAULTS,
+                              legend_offset=list(SPECTRUM_DEFAULTS['legend_offset']))
     return preset
 
 
@@ -87,7 +97,35 @@ def _merge_spectrum(raw) -> dict:
     for key in ('bold', 'transparent', 'grid', 'band', 'label_plate', 'legend_frame'):
         merged[key] = bool(merged.get(key))
     merged['font_family'] = str(merged.get('font_family') or '')
+    if merged.get('legend_position') not in [key for key, _ in LEGEND_POSITIONS]:
+        merged['legend_position'] = SPECTRUM_DEFAULTS['legend_position']
+    offset = merged.get('legend_offset')
+    if isinstance(offset, (list, tuple)) and len(offset) == 2:
+        try:
+            merged['legend_offset'] = [max(-0.45, min(0.45, float(offset[0]))),
+                                       max(-0.45, min(0.45, float(offset[1])))]
+        except (TypeError, ValueError):
+            merged['legend_offset'] = [0.0, 0.0]
+    else:
+        merged['legend_offset'] = [0.0, 0.0]
     return merged
+
+
+def legend_anchor(style: dict) -> tuple:
+    """Legend location and anchor for the requested corner plus its nudge."""
+    key = (style or {}).get('legend_position', 'ur')
+    if key not in [item for item, _ in LEGEND_POSITIONS]:
+        key = 'ur'
+    loc = {'ul': 'upper left', 'ur': 'upper right',
+           'll': 'lower left', 'lr': 'lower right'}[key]
+    offset = (style or {}).get('legend_offset') or [0.0, 0.0]
+    try:
+        dx, dy = float(offset[0]), float(offset[1])
+    except (TypeError, ValueError, IndexError):
+        dx, dy = 0.0, 0.0
+    x = (0.0 if key in ('ul', 'll') else 1.0) + dx
+    y = (1.0 if key in ('ul', 'ur') else 0.0) + dy
+    return loc, (x, y)
 
 
 def spectrum_style(preset: dict | None = None) -> dict:

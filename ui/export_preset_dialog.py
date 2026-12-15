@@ -116,6 +116,35 @@ class SpectrumPresetPage(QWidget):
             'Off draws the legend as bare text over the plot - no border, no box.')
         form.addRow('', self.legend_frame_check)
 
+        self.legend_position_combo = QComboBox()
+        for key, label in export_preset.LEGEND_POSITIONS:
+            self.legend_position_combo.addItem(label, key)
+        form.addRow('Legend position', self.legend_position_combo)
+
+        nudge_host = QWidget()
+        nudge_row = QHBoxLayout(nudge_host)
+        nudge_row.setContentsMargins(0, 0, 0, 0)
+        nudge_row.setSpacing(4)
+        self._legend_offset = [0.0, 0.0]
+        self.legend_nudge_label = QLabel('0, 0')
+        self.legend_nudge_label.setObjectName('statusHint')
+        self.legend_nudge_label.setMinimumWidth(64)
+        for text, delta, tip in (('←', (-0.02, 0.0), 'move left'),
+                                 ('→', (0.02, 0.0), 'move right'),
+                                 ('↑', (0.0, 0.02), 'move up'),
+                                 ('↓', (0.0, -0.02), 'move down')):
+            button = QPushButton(text)
+            button.setFixedWidth(30)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _=False, d=delta: self._nudge_legend(*d))
+            nudge_row.addWidget(button)
+        nudge_row.addWidget(self.legend_nudge_label)
+        reset_nudge = QPushButton('Center')
+        reset_nudge.clicked.connect(self._nudge_legend_reset)
+        nudge_row.addWidget(reset_nudge)
+        nudge_row.addStretch(1)
+        form.addRow('Nudge legend', nudge_host)
+
         scroller = QScrollArea()
         scroller.setWidget(form_host)
         scroller.setWidgetResizable(True)
@@ -131,6 +160,7 @@ class SpectrumPresetPage(QWidget):
         for widget in (self.transparent_check, self.bold_check, self.grid_check,
                        self.band_check, self.plate_check, self.legend_frame_check):
             widget.toggled.connect(self.refresh)
+        self.legend_position_combo.currentIndexChanged.connect(self.refresh)
         self.size_spin.valueChanged.connect(self.refresh)
         self.dpi_spin.valueChanged.connect(self.refresh)
 
@@ -146,7 +176,25 @@ class SpectrumPresetPage(QWidget):
             'band': self.band_check.isChecked(),
             'label_plate': self.plate_check.isChecked(),
             'legend_frame': self.legend_frame_check.isChecked(),
+            'legend_position': self.legend_position_combo.currentData(),
+            'legend_offset': [float(self._legend_offset[0]),
+                              float(self._legend_offset[1])],
         }
+
+    def _nudge_legend(self, dx: float, dy: float) -> None:
+        self._legend_offset = [max(-0.45, min(0.45, self._legend_offset[0] + dx)),
+                               max(-0.45, min(0.45, self._legend_offset[1] + dy))]
+        self._sync_legend_nudge()
+        self.refresh()
+
+    def _nudge_legend_reset(self) -> None:
+        self._legend_offset = [0.0, 0.0]
+        self._sync_legend_nudge()
+        self.refresh()
+
+    def _sync_legend_nudge(self) -> None:
+        self.legend_nudge_label.setText(
+            f'{self._legend_offset[0] * 100:+.0f}%, {self._legend_offset[1] * 100:+.0f}%')
 
     def load(self, style: dict | None) -> None:
         style = dict(export_preset.SPECTRUM_DEFAULTS, **(style or {}))
@@ -162,6 +210,14 @@ class SpectrumPresetPage(QWidget):
         self.band_check.setChecked(bool(style.get('band', True)))
         self.plate_check.setChecked(bool(style.get('label_plate', True)))
         self.legend_frame_check.setChecked(bool(style.get('legend_frame', True)))
+        index = self.legend_position_combo.findData(style.get('legend_position', 'ur'))
+        self.legend_position_combo.setCurrentIndex(max(0, index))
+        offset = style.get('legend_offset') or [0.0, 0.0]
+        try:
+            self._legend_offset = [float(offset[0]), float(offset[1])]
+        except (TypeError, ValueError, IndexError):
+            self._legend_offset = [0.0, 0.0]
+        self._sync_legend_nudge()
 
     def refresh(self) -> None:
         style = self.values()
@@ -205,7 +261,8 @@ class SpectrumPresetPage(QWidget):
         axes.set_title('4 peaks, R2 = 0.9612')
         axes.set_xlabel('Wavelength (nm)')
         axes.set_ylabel('Intensity')
-        axes.legend(loc='upper right', fontsize=7)
+        loc, anchor = export_preset.legend_anchor(style)
+        axes.legend(loc=loc, bbox_to_anchor=anchor, fontsize=7)
         export_preset.apply_spectrum_style(fig, {'spectrum': style})
         self.preview.redraw(keep_background=True)
 

@@ -51,7 +51,9 @@ class LabelDragger:
             return
         dx = float(event.xdata) - self._pointer[0]
         dy = float(event.ydata) - self._pointer[1]
-        self._active.xy = (self._origin[0] + dx, self._origin[1] + dy)
+        position = (self._origin[0] + dx, self._origin[1] + dy)
+        self._active.xy = position
+        self._active.xyann = position
         self.canvas.draw_idle()
         if self._on_move is not None:
             self._on_move(self._active)
@@ -74,4 +76,5 @@ class LabelDragger:
             home = getattr(text, '_home_xy', None)
             if home is not None:
                 text.xy = (float(home[0]), float(home[1]))
+                text.xyann = (float(home[0]), float(home[1]))
         self.canvas.draw_idle()

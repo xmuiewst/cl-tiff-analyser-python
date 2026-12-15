@@ -358,10 +358,12 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 | Min-max band | ROI 平均光谱的 min–max 阴影带，关掉后导出图不画底纹 |
 | Plate behind peak labels | 峰值标签的半透明衬底，关掉后只剩文字 |
 | Legend frame and background | 图例的边框和底色，关掉后图例只剩文字 |
+| Legend position | 图例放在哪个角：Upper left / Upper right / Lower left / Lower right |
+| Nudge legend | 在所选角的基础上微调：← → ↑ ↓ 每次 2%，旁边显示当前偏移，Center 归零（和比例尺同一套）|
 
 右侧预览是一张四峰示例光谱（含一个低而宽的峰），改任何一项立即重绘，看到的即导出的样子。
 
-**导出时会弹出编排窗口**（ROI 平均光谱窗口的 `Export figure...`，主界面光谱面板的 Image → PNG、Publication figure 同样走这里）：先看到按预设渲染好的成品预览；在预览里点一个峰值/半高宽标签（或在下拉里选），就能改它的**颜色、字号和 X / Y 位置**，也可以直接在预览上拖动；改哪一项预览立刻更新。`Reset labels` 把标签放回自动位置，`Save figure...` 存图。
+**导出时会弹出编排窗口**（ROI 平均光谱窗口的 `Export figure...`，主界面光谱面板的 Image → PNG、Publication figure 同样走这里）：先看到按预设渲染好的成品预览；标签的字体与加粗跟随预设，在预览里点一个峰值/半高宽标签（或在下拉里选），就能改它的**颜色、字号和 X / Y 位置**，也可以直接在预览上拖动（拖动时文字跟着鼠标走，松手即定）；改哪一项预览立刻更新。`Reset labels` 把标签放回自动位置，`Save figure...` 存图。
 
 自动位置会让标签避开它下方的那段光谱和 min–max 阴影带；靠得近的峰会按标签的实际高度错开，export 前也可以在编排窗口里手动挪开。ROI 平均光谱窗口和光谱面板里同样可以按住标签直接拖。
 
@@ -745,10 +747,12 @@ Spectrum figures (ROI average, fitted spectrum, analysis report figure) follow t
 | Min-max band | the shaded min–max band of the ROI average; off = no band in the export |
 | Plate behind peak labels | translucent plate behind the FWHM label; off = bare text |
 | Legend frame and background | the legend's border and fill; off leaves bare text |
+| Legend position | which corner the legend sits in: Upper left / Upper right / Lower left / Lower right |
+| Nudge legend | moves it from that corner: ← → ↑ ↓ by 2% a press, offset shown beside, Center resets (same scheme as the scale bar) |
 
 The preview is a four-peak sample spectrum (including a low, broad peak); change anything and it redraws at once, so what you see is what gets exported.
 
-**Exporting opens a layout window** (`Export figure...` in the ROI average window; Image → PNG and Publication figure from the spectrum panel use the same one): the preview is the figure exactly as the preset renders it. Click a peak/FWHM label on the preview (or pick it from the list) to set its **colour, size and X / Y position**, or drag it directly; every change redraws at once. `Reset labels` returns them to automatic placement, `Save figure...` writes the file.
+**Exporting opens a layout window** (`Export figure...` in the ROI average window; Image → PNG and Publication figure from the spectrum panel use the same one): the preview is the figure exactly as the preset renders it. Peak labels take their family and weight from the preset. Click a label on the preview (or pick it from the list) to set its **colour, size and X / Y position**, or drag it directly - the text follows the pointer while you drag; every change redraws at once. `Reset labels` returns them to automatic placement, `Save figure...` writes the file.
 
 Automatic placement keeps each label clear of the spectrum and the min–max band underneath it, and staggers close peaks by the label's real height; the layout window is there to nudge them by hand. Labels can also be dragged in the ROI average window and in the spectrum panel once fit mode is on.
 
