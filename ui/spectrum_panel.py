@@ -4,6 +4,8 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from core.fitting import fit_multi_peak
+from .annotation_drag import LabelDragger
+from .peak_labels import PALETTE, PLATE, PLATE_ALPHA, peak_label_anchors
 from .theme import plot_accent, plot_raw
 from .widgets import PlotCanvas
 
@@ -28,6 +30,7 @@ class SpectrumPanel(QWidget):
         self.title_label.setObjectName('sectionTitle')
         root.addWidget(self.title_label)
         self.canvas = PlotCanvas(self, height=240)
+        self._dragger = LabelDragger(self.canvas, self.canvas.axes)
         self.canvas.mpl_connect('button_press_event', self._on_click)
         self.canvas.activated.connect(self.activated)
         root.addWidget(self.canvas, 1)
@@ -100,24 +103,15 @@ class SpectrumPanel(QWidget):
         axes.plot(self._wavelengths, fit.fitted, '--', color='#dce5ee',
                   linewidth=1.4,
                   label=f'fit ({len(fit.peaks)} peaks, R2 {fit.rsquare:.3f})')
-        palette = ['#ffd166', '#06d6a0', '#ef476f', '#118ab2', '#c77dff']
         span = float(self._wavelengths.max() - self._wavelengths.min())
         top = float(self._intensities.max())
         base = float(self._intensities.min())
         height = max(top - base, 1.0)
         centres = sorted(fit.peaks, key=lambda p: p.centre)
-        levels = {}
-        previous = None
-        level = 0
-        for peak in centres:
-            if previous is not None and (peak.centre - previous) < span * 0.10:
-                level = (level + 1) % 3
-            else:
-                level = 0
-            levels[peak.centre] = level
-            previous = peak.centre
-        for index, peak in enumerate(centres):
-            colour = palette[index % len(palette)]
+        anchors = peak_label_anchors(self._wavelengths, self._intensities, centres,
+                                     fit.baseline, span, base, height)
+        for index, (peak, (_x, y_position)) in enumerate(zip(centres, anchors)):
+            colour = PALETTE[index % len(PALETTE)]
             sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
             if sigma > 0:
                 component = peak.amplitude * np.exp(
@@ -127,12 +121,13 @@ class SpectrumPanel(QWidget):
             peak_height = peak.amplitude + fit.baseline
             axes.plot([peak.centre, peak.centre], [base, peak_height], ':',
                       color=colour, linewidth=0.9)
-            y_position = peak_height + height * (0.05 + 0.13 * levels.get(peak.centre, 0))
-            axes.annotate(f'{peak.centre:.1f} nm\nFWHM {peak.fwhm:.1f}',
-                          xy=(peak.centre, y_position),
-                          fontsize=7, color=colour, ha='center', va='bottom',
-                          bbox=dict(boxstyle='round,pad=0.2', facecolor='#0b1016',
-                                    edgecolor=colour, alpha=0.85))
+            label = axes.annotate(f'{peak.centre:.1f} nm\nFWHM {peak.fwhm:.1f}',
+                                  xy=(peak.centre, y_position),
+                                  fontsize=7, color=colour, ha='center', va='bottom',
+                                  bbox=dict(boxstyle='round,pad=0.2', facecolor=PLATE,
+                                            edgecolor=colour, alpha=PLATE_ALPHA))
+            label._home_xy = (peak.centre, y_position)
+        axes.set_ylim(base, base + height * 1.14)
         axes.set_title(f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}', color=plot_accent())
         axes.legend(loc='upper right', fontsize=7)
     def _on_click(self, event) -> None:
@@ -140,8 +135,10 @@ class SpectrumPanel(QWidget):
             return
         if event.inaxes is None:
             return
+        if self._fit_mode and self._dragger.press(event):
+            return
         self._fit_mode = not self._fit_mode
-        self.hint_label.setText('Fit mode ON - click again to stop'
+        self.hint_label.setText('Fit mode ON - drag a label to move it, click the plot to stop'
                                 if self._fit_mode else 'Click the plot to toggle fitting')
         self.fitModeChanged.emit(self._fit_mode)
         self._render()

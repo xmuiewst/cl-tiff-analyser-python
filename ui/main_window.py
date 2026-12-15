@@ -1406,7 +1406,7 @@ class MainWindow(QMainWindow):
 
     def _reset_export_preset(self) -> None:
         from core import export_preset
-        export_preset.save(dict(export_preset.DEFAULTS))
+        export_preset.save(export_preset.defaults())
         self._status('Image preset reset to defaults')
 
     def _export_selected(self, fmt: str) -> None:
@@ -1694,8 +1694,8 @@ class MainWindow(QMainWindow):
         if not path:
             return
         if key == 'image':
-            from core.export_preset import save_figure
-            save_figure(panel.canvas.figure, path)
+            from core.export_preset import save_spectrum_figure
+            save_spectrum_figure(panel.canvas.figure, path)
         else:
             wavelengths = panel._wavelengths
             intensities = panel._intensities
@@ -1801,6 +1801,6 @@ class MainWindow(QMainWindow):
         if not path:
             return
         figure = self.total_spectrum.canvas.figure
-        from core.export_preset import save_figure
-        save_figure(figure, path)
+        from core.export_preset import save_spectrum_figure
+        save_spectrum_figure(figure, path)
         self._status(f'Figure saved: {path}')

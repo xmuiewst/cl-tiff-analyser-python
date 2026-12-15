@@ -6,9 +6,11 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
                              QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                              QFrame, QHBoxLayout, QLabel, QPushButton,
-                             QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+                             QScrollArea, QSpinBox, QTabWidget, QVBoxLayout,
+                             QWidget)
 
 from core import export_preset
+from .peak_labels import PALETTE, PLATE, PLATE_ALPHA, peak_label_anchors
 from .widgets import PlotCanvas
 
 
@@ -22,6 +24,175 @@ def _sample_values() -> np.ndarray:
     blob = np.exp(-((grid_r - 0.4) ** 2 + (grid_c + 0.3) ** 2) / 0.6)
     second = 0.6 * np.exp(-((grid_r + 0.8) ** 2 + (grid_c - 0.9) ** 2) / 0.9)
     return blob + second
+
+
+class _Peak:
+    def __init__(self, centre: float, fwhm: float, amplitude: float):
+        self.centre = centre
+        self.fwhm = fwhm
+        self.amplitude = amplitude
+
+
+def _sample_spectrum():
+    """Four peaks, one of them low and broad."""
+    x = np.linspace(320.0, 700.0, 420)
+    peaks = [_Peak(350.0, 22.0, 90.0), _Peak(392.0, 16.0, 55.0),
+             _Peak(444.0, 26.0, 500.0), _Peak(512.0, 90.0, 30.0)]
+    base = 240.0
+    y = np.full_like(x, base)
+    for peak in peaks:
+        sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+        y = y + peak.amplitude * np.exp(-((x - peak.centre) ** 2) / (2.0 * sigma ** 2))
+    low = base + (y - base) * 0.55
+    high = base + (y - base) * 1.22
+    fitted = base + (y - base) * 0.985
+    return x, y, low, high, peaks, fitted
+
+
+class SpectrumPresetPage(QWidget):
+    """Form and live preview for the spectrum-export preset."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(12)
+        form_host = QWidget()
+        form = QFormLayout(form_host)
+        form.setSpacing(8)
+
+        self.background_combo = QComboBox()
+        for key, label in export_preset.BACKGROUNDS:
+            self.background_combo.addItem(label, key)
+        form.addRow('Background', self.background_combo)
+
+        self.transparent_check = QCheckBox('Transparent background')
+        form.addRow('', self.transparent_check)
+
+        self.font_combo = QComboBox()
+        self.font_combo.setEditable(True)
+        self.font_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.font_combo.addItem('Default (app font)', '')
+        for family in export_preset.available_fonts():
+            self.font_combo.addItem(family, family)
+        self.font_combo.lineEdit().setPlaceholderText('type to search...')
+        completer = self.font_combo.completer()
+        if completer is not None:
+            completer.setFilterMode(Qt.MatchFlag.MatchContains)
+            completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        form.addRow('Font', self.font_combo)
+
+        self.size_spin = QSpinBox()
+        self.size_spin.setRange(4, 48)
+        self.size_spin.setSuffix(' pt')
+        form.addRow('Font size', self.size_spin)
+
+        self.bold_check = QCheckBox('Bold text')
+        form.addRow('', self.bold_check)
+
+        self.dpi_spin = QSpinBox()
+        self.dpi_spin.setRange(72, 1200)
+        self.dpi_spin.setSingleStep(50)
+        self.dpi_spin.setSuffix(' dpi')
+        form.addRow('Resolution', self.dpi_spin)
+
+        self.grid_check = QCheckBox('Grid lines')
+        form.addRow('', self.grid_check)
+
+        self.band_check = QCheckBox('Min-max band (ROI average)')
+        self.band_check.setToolTip(
+            'Keep the shaded minimum-maximum range behind the ROI mean curve.')
+        form.addRow('', self.band_check)
+
+        self.plate_check = QCheckBox('Plate behind peak labels')
+        self.plate_check.setToolTip(
+            'A translucent plate keeps the FWHM label readable, but it can hide the curve; '
+            'turn it off for bare text.')
+        form.addRow('', self.plate_check)
+
+        scroller = QScrollArea()
+        scroller.setWidget(form_host)
+        scroller.setWidgetResizable(True)
+        scroller.setFrameShape(QFrame.Shape.NoFrame)
+        scroller.setMinimumWidth(430)
+        root.addWidget(scroller, 0)
+
+        self.preview = PlotCanvas(self, height=300)
+        root.addWidget(self.preview, 1)
+
+        for widget in (self.background_combo, self.font_combo):
+            widget.currentIndexChanged.connect(self.refresh)
+        for widget in (self.transparent_check, self.bold_check, self.grid_check,
+                       self.band_check, self.plate_check):
+            widget.toggled.connect(self.refresh)
+        self.size_spin.valueChanged.connect(self.refresh)
+        self.dpi_spin.valueChanged.connect(self.refresh)
+
+    def values(self) -> dict:
+        return {
+            'font_family': self.font_combo.currentData() or '',
+            'font_size': self.size_spin.value(),
+            'bold': self.bold_check.isChecked(),
+            'dpi': self.dpi_spin.value(),
+            'background': self.background_combo.currentData(),
+            'transparent': self.transparent_check.isChecked(),
+            'grid': self.grid_check.isChecked(),
+            'band': self.band_check.isChecked(),
+            'label_plate': self.plate_check.isChecked(),
+        }
+
+    def load(self, style: dict | None) -> None:
+        style = dict(export_preset.SPECTRUM_DEFAULTS, **(style or {}))
+        index = self.background_combo.findData(style.get('background', 'dark'))
+        self.background_combo.setCurrentIndex(max(0, index))
+        self.transparent_check.setChecked(bool(style.get('transparent')))
+        font_index = self.font_combo.findData(style.get('font_family', ''))
+        self.font_combo.setCurrentIndex(max(0, font_index))
+        self.size_spin.setValue(int(style.get('font_size', 10)))
+        self.bold_check.setChecked(bool(style.get('bold')))
+        self.dpi_spin.setValue(int(style.get('dpi', 300)))
+        self.grid_check.setChecked(bool(style.get('grid', True)))
+        self.band_check.setChecked(bool(style.get('band', True)))
+        self.plate_check.setChecked(bool(style.get('label_plate', True)))
+
+    def refresh(self) -> None:
+        style = self.values()
+        x, y, low, high, peaks, fitted = _sample_spectrum()
+        fig = self.preview.figure
+        fig.clear()
+        axes = fig.add_subplot(111)
+        if style.get('band'):
+            axes.fill_between(x, low, high, color='#8c98a6', alpha=0.25, label='min-max band')
+        axes.plot(x, y, color='#4c8dff', linewidth=1.8, label='ROI mean')
+        axes.plot(x, fitted, '--', color='#dce5ee', linewidth=1.3,
+                  label='fit (4 peaks, R2 0.9612)')
+        base = float(y.min())
+        ceiling = high if style.get('band') else None
+        top = float(high.max()) if ceiling is not None else float(y.max())
+        height = max(top - base, 1.0)
+        span = float(x.max() - x.min())
+        anchors = peak_label_anchors(x, y, peaks, 0.0, span, base, height,
+                                     ceiling=ceiling)
+        for index, (peak, (_px, y_position)) in enumerate(zip(peaks, anchors)):
+            colour = PALETTE[index % len(PALETTE)]
+            sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+            component = base + peak.amplitude * np.exp(
+                -((x - peak.centre) ** 2) / (2.0 * sigma ** 2))
+            axes.plot(x, component, ':', color=colour, linewidth=1.0,
+                      label=f'P{index + 1} {peak.centre:.0f} nm')
+            axes.annotate(f'{peak.centre:.1f} nm\nFWHM {peak.fwhm:.1f}',
+                          xy=(peak.centre, y_position), fontsize=7, color=colour,
+                          ha='center', va='bottom',
+                          bbox=dict(boxstyle='round,pad=0.2', facecolor=PLATE,
+                                    edgecolor=colour, alpha=PLATE_ALPHA))
+        axes.set_xlim(float(x.min()), float(x.max()))
+        axes.set_ylim(base, base + height * 1.14)
+        axes.set_title('4 peaks, R2 = 0.9612')
+        axes.set_xlabel('Wavelength (nm)')
+        axes.set_ylabel('Intensity')
+        axes.legend(loc='upper right', fontsize=7)
+        export_preset.apply_spectrum_style(fig, {'spectrum': style})
+        self.preview.redraw(keep_background=True)
 
 
 class ExportPresetDialog(QDialog):
@@ -174,7 +345,16 @@ class ExportPresetDialog(QDialog):
 
         self.preview = PlotCanvas(self, height=300)
         body.addWidget(self.preview, 1)
-        root.addLayout(body, 1)
+
+        map_page = QWidget()
+        map_layout = QVBoxLayout(map_page)
+        map_layout.setContentsMargins(0, 0, 0, 0)
+        map_layout.addLayout(body)
+        self.spectrum_page = SpectrumPresetPage(self)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(map_page, 'Map image')
+        self.tabs.addTab(self.spectrum_page, 'Spectrum')
+        root.addWidget(self.tabs, 1)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -244,6 +424,7 @@ class ExportPresetDialog(QDialog):
         self._update_ruler_colour_button()
         self.ruler_font_spin.setValue(int(ruler.get('font_size', 9)))
         self.ruler_width_spin.setValue(float(ruler.get('line_width', 1.8)))
+        self.spectrum_page.load(preset.get('spectrum'))
 
     def _update_scale_colour_button(self) -> None:
         if self._scale_colour:
@@ -291,7 +472,7 @@ class ExportPresetDialog(QDialog):
             self._refresh_preview()
 
     def _reset(self) -> None:
-        self._load(export_preset.DEFAULTS)
+        self._load(export_preset.defaults())
         self._refresh_preview()
 
     def _import_preset(self) -> None:
@@ -351,9 +532,11 @@ class ExportPresetDialog(QDialog):
                 'line_width': float(self.ruler_width_spin.value()),
                 'backdrop': self.ruler_backdrop_check.isChecked(),
             },
+            'spectrum': self.spectrum_page.values(),
         }
 
     def _refresh_preview(self) -> None:
+        self.spectrum_page.refresh()
         preset = self.preset()
         fig = self.preview.figure
         fig.clear()

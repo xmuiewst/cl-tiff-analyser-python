@@ -301,15 +301,15 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 对话框是**左右分栏**：左边控件放在可滚动区域里，右边是**实时预览**——直接用当前打开的那张图渲染（真实标题、色图、显示范围和物理比例尺），改任何一项立刻重绘，所见即导出。设置保存到 `%APPDATA%\CL-Analyser\settings.json`。
 
-**预设对程序里所有 PNG 导出生效**，不只是地图：
+**地图、线扫用下面这套地图预设；光谱类图用 Spectrum 页签里的光谱预设**（见 8.2）：
 
-| 导出位置 | 受预设控制 |
+| 导出位置 | 使用的预设 |
 | --- | --- |
-| 地图（Image → PNG）| 是 |
-| 光谱（Image → PNG）| 是 |
-| 线扫结果三张图 | 是 |
-| ROI 平均光谱图 | 是 |
-| 分析报告图 | 是 |
+| 地图（Image → PNG）| 地图预设 |
+| 线扫结果三张图 | 地图预设 |
+| 光谱（Image → PNG）| 光谱预设 |
+| ROI 平均光谱图 | 光谱预设 |
+| 分析报告图 | 光谱预设 |
 
 CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
@@ -342,6 +342,25 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 ```
 
 导入时会校验：不是合法 JSON、`kind` 对不上、字号或 dpi 越界，都会被拒绝或夹到合法范围，不会把界面搞坏。
+
+### 8.2 光谱导出预设
+
+光谱类图（ROI 平均光谱、带拟合的光谱、分析报告图）用另一套预设：**Image Preset → Edit preset...** 里的 **Spectrum** 页签，和地图预设互不影响：
+
+| 项 | 可选 |
+| --- | --- |
+| Background | Dark / Light / White，另有 Transparent 开关 |
+| Font | 系统字体，留空用程序默认 |
+| Font size | 4–48 pt；图例与峰值标签跟着缩放（图例 −2 pt，标签 −3 pt）|
+| Bold text | 加粗开关 |
+| Resolution | 72–1200 dpi |
+| Grid lines | 网格开关 |
+| Min-max band | ROI 平均光谱的 min–max 阴影带，关掉后导出图不画底纹 |
+| Plate behind peak labels | 峰值标签的半透明衬底，关掉后只剩文字 |
+
+右侧预览是一张四峰示例光谱（含一个低而宽的峰），改任何一项立即重绘，看到的即导出的样子。
+
+**峰值 / 半高宽标签可以拖动**：在 ROI 平均光谱窗口（或主界面光谱面板切到拟合模式后）按住标签直接拖到想要的位置；ROI 平均光谱窗口另有 `Preview export`（按预设样式原地预览：暗底/白底、字体、衬底都与导出图一致）和 `Reset labels`（标签放回自动位置）。自动位置会让标签避开它下方的那段光谱和 min–max 阴影带。
 
 主图的坐标是全图坐标，ROI 图的坐标是 ROI 局部坐标，两者自动换算。两个图的选择互不影响：在主图点像素只改主图光谱，在 ROI 图点像素只改 ROI 光谱。
 **ROI 光谱的两种模式**：框好 ROI 后默认显示平均值（标题 `ROI Average Spectrum`）；在 ROI 图上点任意像素，切换为该像素的光谱（标题 `ROI pixel [r, c]`），再框选一次即恢复平均。
@@ -682,15 +701,15 @@ The four corners are the anchor; the `Nudge bar` row moves the bar from there: `
 
 The dialog is **two columns**: the controls scroll on the left and on the right sits a **live preview** rendered from the map actually open - real caption, colormap, display range and physical scale bar. Change anything and it redraws at once, so what you see is what gets exported. Settings persist in `%APPDATA%\CL-Analyser\settings.json`.
 
-**The preset applies to every PNG the program writes**, not just maps:
+**Maps and line scans follow the map preset; spectrum figures follow the Spectrum tab** (see 10.2):
 
-| Where | Affected |
+| Where | Preset |
 | --- | --- |
-| Map (Image → PNG) | yes |
-| Spectrum (Image → PNG) | yes |
-| Line-scan result, all three figures | yes |
-| ROI average spectrum | yes |
-| Analysis report figure | yes |
+| Map (Image → PNG) | map preset |
+| Line-scan result, all three figures | map preset |
+| Spectrum (Image → PNG) | spectrum preset |
+| ROI average spectrum | spectrum preset |
+| Analysis report figure | spectrum preset |
 
 CSV and OME-TIFF are untouched - those are data, not figures.
 
@@ -707,6 +726,26 @@ White background with bold text and no grid is ready to drop into a paper.
 A typical pair: `paper-white.json` (white, bold, 600 dpi, no grid) and `slide-dark.json` (dark, 14 pt, grid on).
 
 Import validates the file: invalid JSON, a mismatched `kind`, or an out-of-range size or dpi is rejected or clamped rather than leaving the dialog in a broken state.
+
+### 10.2 Spectrum export preset
+
+Spectrum figures (ROI average, fitted spectrum, analysis report figure) follow their own preset - the **Spectrum** tab of **Image Preset → Edit preset...** - independent of the map preset:
+
+| Setting | Choices |
+| --- | --- |
+| Background | Dark / Light / White, plus a Transparent switch |
+| Font | installed families; leave on default to inherit |
+| Font size | 4–48 pt; the legend and the peak labels scale with it (legend −2 pt, labels −3 pt) |
+| Bold text | on or off |
+| Resolution | 72–1200 dpi |
+| Grid lines | on or off |
+| Min-max band | the shaded min–max band of the ROI average; off = no band in the export |
+| Plate behind peak labels | translucent plate behind the FWHM label; off = bare text |
+
+The preview is a four-peak sample spectrum (including a low, broad peak); change anything and it redraws at once, so what you see is what gets exported.
+
+**Peak / FWHM labels can be dragged**: in the ROI average window (or in the main window's spectrum panel once fit mode is on), press a label and drag it where you want it. The ROI average window also has `Preview export` (applies the preset to the visible figure) and `Reset labels`. Automatic placement keeps a label clear of the spectrum and the min–max band underneath it.
+
 ### The seven mapping buttons
 
 Both maps carry an identical set, and all four states (two mappings, two colormaps) are independent.

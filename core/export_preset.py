@@ -22,6 +22,18 @@ RULER_DEFAULTS = {
     'backdrop': True,
 }
 
+SPECTRUM_DEFAULTS = {
+    'font_family': '',
+    'font_size': 10,
+    'bold': False,
+    'dpi': 300,
+    'background': 'dark',
+    'transparent': False,
+    'grid': True,
+    'band': True,
+    'label_plate': True,
+}
+
 SCALE_POSITIONS = (
     ('tl', 'Top left'),
     ('tr', 'Top right'),
@@ -39,6 +51,7 @@ DEFAULTS = {
     'transparent': False,
     'scale_bar': dict(SCALE_BAR_DEFAULTS),
     'ruler': dict(RULER_DEFAULTS),
+    'spectrum': dict(SPECTRUM_DEFAULTS),
 }
 
 BACKGROUNDS = (
@@ -46,6 +59,40 @@ BACKGROUNDS = (
     ('light', 'Light'),
     ('white', 'White'),
 )
+
+
+def defaults() -> dict:
+    preset = dict(DEFAULTS)
+    preset['scale_bar'] = dict(SCALE_BAR_DEFAULTS)
+    preset['ruler'] = dict(RULER_DEFAULTS)
+    preset['spectrum'] = dict(SPECTRUM_DEFAULTS)
+    return preset
+
+
+def _merge_spectrum(raw) -> dict:
+    merged = dict(SPECTRUM_DEFAULTS)
+    if isinstance(raw, dict):
+        merged.update({k: v for k, v in raw.items() if k in SPECTRUM_DEFAULTS})
+    if merged['background'] not in [key for key, _ in BACKGROUNDS]:
+        merged['background'] = SPECTRUM_DEFAULTS['background']
+    try:
+        merged['font_size'] = max(4, min(48, int(merged['font_size'])))
+    except (TypeError, ValueError):
+        merged['font_size'] = SPECTRUM_DEFAULTS['font_size']
+    try:
+        merged['dpi'] = max(72, min(1200, int(merged['dpi'])))
+    except (TypeError, ValueError):
+        merged['dpi'] = SPECTRUM_DEFAULTS['dpi']
+    for key in ('bold', 'transparent', 'grid', 'band', 'label_plate'):
+        merged[key] = bool(merged.get(key))
+    merged['font_family'] = str(merged.get('font_family') or '')
+    return merged
+
+
+def spectrum_style(preset: dict | None = None) -> dict:
+    """The resolved style used by spectrum figures (ROI average, fitted spectra)."""
+    preset = load() if preset is None else preset
+    return _merge_spectrum(preset.get('spectrum'))
 
 
 def settings_path() -> Path:
@@ -123,15 +170,32 @@ def load() -> dict:
     try:
         data = json.loads(settings_path().read_text(encoding='utf-8'))
     except Exception:
-        return dict(DEFAULTS)
+        return defaults()
     preset = data.get('export_preset')
     if not isinstance(preset, dict):
-        return dict(DEFAULTS)
-    merged = dict(DEFAULTS)
-    merged.update({k: v for k, v in preset.items()
-                   if k in DEFAULTS and k != 'scale_bar'})
-    merged['scale_bar'] = _merge_scale_bar(preset.get('scale_bar'))
-    merged['ruler'] = _merge_ruler(preset.get('ruler'))
+        return defaults()
+    return _merge_preset(preset)
+
+
+def _merge_preset(raw: dict) -> dict:
+    merged = defaults()
+    merged.update({k: v for k, v in raw.items()
+                   if k in DEFAULTS and k not in ('scale_bar', 'ruler', 'spectrum')})
+    merged['scale_bar'] = _merge_scale_bar(raw.get('scale_bar'))
+    merged['ruler'] = _merge_ruler(raw.get('ruler'))
+    merged['spectrum'] = _merge_spectrum(raw.get('spectrum'))
+    merged['background'] = merged['background'] if merged['background'] in \
+        [key for key, _ in BACKGROUNDS] else DEFAULTS['background']
+    try:
+        merged['font_size'] = max(4, min(48, int(merged['font_size'])))
+        merged['dpi'] = max(72, min(1200, int(merged['dpi'])))
+    except (TypeError, ValueError):
+        merged['font_size'] = DEFAULTS['font_size']
+        merged['dpi'] = DEFAULTS['dpi']
+    merged['bold'] = bool(merged['bold'])
+    merged['grid'] = bool(merged['grid'])
+    merged['transparent'] = bool(merged['transparent'])
+    merged['font_family'] = str(merged.get('font_family') or '')
     return merged
 
 
@@ -152,7 +216,8 @@ def available_fonts() -> list:
 
 def to_file(preset: dict, path) -> None:
     payload = {'kind': 'cl-tiff-analyser/image-preset', 'version': 1}
-    payload.update({k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS})
+    payload.update({k: preset.get(k, DEFAULTS[k]) for k in DEFAULTS if k != 'spectrum'})
+    payload['spectrum'] = _merge_spectrum(preset.get('spectrum'))
     Path(path).write_text(json.dumps(payload, indent=2), encoding='utf-8')
 
 
@@ -163,24 +228,7 @@ def from_file(path) -> dict:
     kind = raw.get('kind')
     if kind and kind != 'cl-tiff-analyser/image-preset':
         raise ValueError(f'unexpected preset kind: {kind}')
-    merged = dict(DEFAULTS)
-    merged.update({k: v for k, v in raw.items()
-                   if k in DEFAULTS and k != 'scale_bar'})
-    merged['scale_bar'] = _merge_scale_bar(raw.get('scale_bar'))
-    merged['ruler'] = _merge_ruler(raw.get('ruler'))
-    merged['background'] = merged['background'] if merged['background'] in \
-        [key for key, _ in BACKGROUNDS] else DEFAULTS['background']
-    try:
-        merged['font_size'] = max(4, min(48, int(merged['font_size'])))
-        merged['dpi'] = max(72, min(1200, int(merged['dpi'])))
-    except (TypeError, ValueError):
-        merged['font_size'] = DEFAULTS['font_size']
-        merged['dpi'] = DEFAULTS['dpi']
-    merged['bold'] = bool(merged['bold'])
-    merged['grid'] = bool(merged['grid'])
-    merged['transparent'] = bool(merged['transparent'])
-    merged['font_family'] = str(merged.get('font_family') or '')
-    return merged
+    return _merge_preset(raw)
 
 
 def resolve_background(preset: dict) -> str:
@@ -299,6 +347,68 @@ def apply_to_figure(figure, preset: dict | None = None) -> str:
     return face
 
 
+def _snapshot_text(text) -> tuple:
+    patch = text.get_bbox_patch()
+    bbox = None
+    if patch is not None:
+        bbox = (patch.get_facecolor(), patch.get_edgecolor(), patch.get_alpha(),
+                patch.get_boxstyle(), patch.get_linewidth())
+    return (text.get_color(), text.get_fontsize(), text.get_fontweight(),
+            text.get_fontfamily(), bbox)
+
+
+def _restore_text(text, saved: tuple) -> None:
+    color, size, weight, family, bbox = saved
+    text.set_color(color)
+    text.set_fontsize(size)
+    text.set_fontweight(weight)
+    text.set_fontfamily(family)
+    if bbox is None:
+        if text.get_bbox_patch() is not None:
+            text.set_bbox(None)
+    else:
+        face, edge, alpha, style, width = bbox
+        text.set_bbox(dict(boxstyle=style, facecolor=face, edgecolor=edge,
+                           alpha=alpha, linewidth=width))
+
+
+def _snapshot_legend(legend):
+    if legend is None:
+        return None
+    frame = legend.get_frame()
+    return {
+        'texts': [(text.get_color(), text.get_fontsize(), text.get_fontweight(),
+                   text.get_fontfamily()) for text in legend.get_texts()],
+        'face': frame.get_facecolor() if frame is not None else None,
+        'edge': frame.get_edgecolor() if frame is not None else None,
+    }
+
+
+def _restore_legend(legend, saved) -> None:
+    if legend is None or not saved:
+        return
+    for text, values in zip(legend.get_texts(), saved['texts']):
+        text.set_color(values[0])
+        text.set_fontsize(values[1])
+        text.set_fontweight(values[2])
+        text.set_fontfamily(values[3])
+    frame = legend.get_frame()
+    if frame is not None:
+        if saved.get('face') is not None:
+            frame.set_facecolor(saved['face'])
+        if saved.get('edge') is not None:
+            frame.set_edgecolor(saved['edge'])
+
+
+def snapshot_figure(figure) -> dict:
+    """Remember the look of a figure so restore_figure can put it back."""
+    return _snapshot_figure(figure)
+
+
+def restore_figure(figure, snapshot: dict) -> None:
+    _restore_figure(figure, snapshot)
+
+
 def _snapshot_figure(figure) -> dict:
     snapshot = {'face': figure.get_facecolor(), 'dpi': figure.get_dpi(), 'axes': []}
     for axes in figure.axes:
@@ -311,6 +421,9 @@ def _snapshot_figure(figure) -> dict:
             'xgrid': any(line.get_visible() for line in axes.get_xgridlines()),
             'ygrid': any(line.get_visible() for line in axes.get_ygridlines()),
             'axis': [],
+            'texts': [_snapshot_text(text) for text in axes.texts],
+            'legend': _snapshot_legend(axes.get_legend()),
+            'collections': [item.get_visible() for item in axes.collections],
         }
         for axis in (axes.xaxis, axes.yaxis):
             offset = axis.get_offset_text()
@@ -358,6 +471,11 @@ def _restore_figure(figure, snapshot: dict) -> None:
                 axes.spines[key].set_edgecolor(edge)
         axes.xaxis.grid(entry['xgrid'])
         axes.yaxis.grid(entry['ygrid'])
+        for text, saved in zip(axes.texts, entry.get('texts', [])):
+            _restore_text(text, saved)
+        _restore_legend(axes.get_legend(), entry.get('legend'))
+        for item, visible in zip(axes.collections, entry.get('collections', [])):
+            item.set_visible(visible)
 
 
 def save_figure(figure, path, preset: dict | None = None) -> None:
@@ -367,6 +485,79 @@ def save_figure(figure, path, preset: dict | None = None) -> None:
     try:
         face = apply_to_figure(figure, preset)
         figure.savefig(path, dpi=preset.get('dpi', 300), facecolor=face,
+                       bbox_inches='tight', transparent=(face == 'none'))
+    finally:
+        _restore_figure(figure, snapshot)
+        canvas = getattr(figure, 'canvas', None)
+        if canvas is not None:
+            try:
+                canvas.draw_idle()
+            except Exception:
+                pass
+
+
+def _spectrum_legend_size(style: dict) -> int:
+    return max(4, int(style.get('font_size', 10)) - 2)
+
+
+def _spectrum_label_size(style: dict) -> int:
+    return max(4, int(style.get('font_size', 10)) - 3)
+
+
+def _spectrum_plate(style: dict) -> str:
+    if style.get('transparent') or style.get('background') != 'dark':
+        return '#ffffff'
+    return '#0b1016'
+
+
+def apply_spectrum_style(figure, preset: dict | None = None) -> str:
+    """Restyle a spectrum figure: text, legend, peak labels, band and plate."""
+    preset = load() if preset is None else preset
+    style = spectrum_style(preset)
+    face = apply_to_figure(figure, style)
+    foreground = resolve_foreground(style)
+    family = style.get('font_family') or None
+    weight = 'bold' if style.get('bold') else 'normal'
+    legend_size = _spectrum_legend_size(style)
+    label_size = _spectrum_label_size(style)
+    plate = _spectrum_plate(style)
+    for axes in figure.axes:
+        legend = axes.get_legend()
+        if legend is not None:
+            for text in legend.get_texts():
+                text.set_color(foreground)
+                text.set_fontsize(legend_size)
+                text.set_fontweight(weight)
+                if family:
+                    text.set_fontfamily(family)
+            frame = legend.get_frame()
+            if frame is not None:
+                frame.set_edgecolor(foreground)
+                frame.set_facecolor('none' if face == 'none' else face)
+        for text in axes.texts:
+            text.set_fontsize(label_size)
+            text.set_fontweight(weight)
+            if family:
+                text.set_fontfamily(family)
+            patch = text.get_bbox_patch()
+            if not style.get('label_plate'):
+                text.set_bbox(None)
+            elif patch is not None:
+                patch.set_facecolor(plate)
+        for item in axes.collections:
+            if item.get_label() == 'min-max band':
+                item.set_visible(bool(style.get('band')))
+    return face
+
+
+def save_spectrum_figure(figure, path, preset: dict | None = None) -> None:
+    """Write a spectrum figure with the spectrum preset, then restore it."""
+    preset = load() if preset is None else preset
+    style = spectrum_style(preset)
+    snapshot = _snapshot_figure(figure)
+    try:
+        face = apply_spectrum_style(figure, preset)
+        figure.savefig(path, dpi=style.get('dpi', 300), facecolor=face,
                        bbox_inches='tight', transparent=(face == 'none'))
     finally:
         _restore_figure(figure, snapshot)
