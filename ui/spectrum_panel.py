@@ -5,7 +5,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from core.fitting import fit_multi_peak
 from .annotation_drag import LabelDragger
-from .peak_labels import PALETTE, PLATE, PLATE_ALPHA, peak_label_anchors
+from .peak_labels import (PALETTE, PLATE, PLATE_ALPHA, label_height_units,
+                          peak_label_anchors)
 from .theme import plot_accent, plot_raw
 from .widgets import PlotCanvas
 
@@ -21,6 +22,7 @@ class SpectrumPanel(QWidget):
         self._intensities: np.ndarray | None = None
         self._raw: tuple[np.ndarray, np.ndarray] | None = None
         self._fit_mode = False
+        self._fit = None
         self._max_peaks = 4
         self._caption = title
         root = QVBoxLayout(self)
@@ -95,6 +97,7 @@ class SpectrumPanel(QWidget):
     def _render_fit(self, axes) -> None:
         fit = fit_multi_peak(self._wavelengths, self._intensities, 'gaussian',
                              self._max_peaks)
+        self._fit = fit
         axes.plot(self._wavelengths, self._intensities, color=plot_accent(),
                   linewidth=1.8, label='Measured')
         if not fit.valid:
@@ -107,9 +110,16 @@ class SpectrumPanel(QWidget):
         top = float(self._intensities.max())
         base = float(self._intensities.min())
         height = max(top - base, 1.0)
+        axes.set_ylim(base, base + height * 1.14)
+        step = label_height_units(axes, 7)
         centres = sorted(fit.peaks, key=lambda p: p.centre)
         anchors = peak_label_anchors(self._wavelengths, self._intensities, centres,
-                                     fit.baseline, span, base, height)
+                                     fit.baseline, span, base, height, step=step)
+        if anchors:
+            needed = max(item[1] for item in anchors) + step * 1.6
+            low, high = axes.get_ylim()
+            if needed > high:
+                axes.set_ylim(low, needed)
         for index, (peak, (_x, y_position)) in enumerate(zip(centres, anchors)):
             colour = PALETTE[index % len(PALETTE)]
             sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
@@ -127,9 +137,20 @@ class SpectrumPanel(QWidget):
                                   bbox=dict(boxstyle='round,pad=0.2', facecolor=PLATE,
                                             edgecolor=colour, alpha=PLATE_ALPHA))
             label._home_xy = (peak.centre, y_position)
-        axes.set_ylim(base, base + height * 1.14)
         axes.set_title(f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}', color=plot_accent())
         axes.legend(loc='upper right', fontsize=7)
+    def export_plot(self):
+        from .spectrum_export import SpectrumPlot
+        if self._wavelengths is None:
+            return None
+        if self._fit_mode and self._fit is not None:
+            fit = self._fit
+            title = (f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}'
+                     if fit.valid else 'Fit failed for this spectrum')
+            return SpectrumPlot(self._wavelengths, self._intensities, fit=fit,
+                                title=title, xlabel='Wavelength (nm)')
+        return SpectrumPlot(self._wavelengths, self._intensities, raw=self._raw,
+                            title=self._caption, xlabel='Wavelength (nm)')
     def _on_click(self, event) -> None:
         if self._wavelengths is None:
             return

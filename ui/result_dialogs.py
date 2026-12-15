@@ -6,7 +6,8 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QMessageBox,
 from core import export_preset
 from core.fitting import fit_multi_peak
 from .annotation_drag import LabelDragger
-from .peak_labels import PALETTE, PLATE, PLATE_ALPHA, peak_label_anchors
+from .peak_labels import (PALETTE, PLATE, PLATE_ALPHA, label_height_units,
+                          peak_label_anchors)
 from .theme import plot_accent, plot_raw
 from .widgets import PlotCanvas
 
@@ -21,7 +22,6 @@ class RoiAverageDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle('ROI average spectrum')
         self.resize(900, 700)
-        self._preview_snapshot = None
         layout = QVBoxLayout(self)
         header = QLabel(f'ROI {bounds.rows} x {bounds.cols} px   |   '
                         f'{len(wavelengths)} bands')
@@ -49,12 +49,26 @@ class RoiAverageDialog(QDialog):
             top = max(top, float(band.max()))
         height = max(top - base, 1.0)
         span = float(x.max() - x.min())
+        from .spectrum_export import SpectrumPlot
+        self._plot = SpectrumPlot(
+            x, y, fit=fit,
+            band=(np.asarray(min_spectrum, dtype=float), band) if band is not None else None,
+            title=(f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}'
+                   if fit.valid else 'Fit failed'),
+            xlabel=axis_label)
         if fit.valid:
             axes.plot(x, fit.fitted, '--', color='#dce5ee', linewidth=1.3,
                       label=f'fit ({len(fit.peaks)} peaks, R2 {fit.rsquare:.4f})')
+            axes.set_ylim(base, base + height * 1.14)
+            step = label_height_units(axes, 7)
             centres = sorted(fit.peaks, key=lambda p: p.centre)
             anchors = peak_label_anchors(x, y, centres, fit.baseline, span, base, height,
-                                         ceiling=band)
+                                         ceiling=band, step=step)
+            if anchors:
+                needed = max(item[1] for item in anchors) + step * 1.6
+                low, high = axes.get_ylim()
+                if needed > high:
+                    axes.set_ylim(low, needed)
             for index, (peak, (_px, y_position)) in enumerate(zip(centres, anchors)):
                 colour = PALETTE[index % len(PALETTE)]
                 sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
@@ -87,7 +101,8 @@ class RoiAverageDialog(QDialog):
         axes.set_xlabel(axis_label)
         axes.set_ylabel('Intensity')
         axes.set_xlim(float(x.min()), float(x.max()))
-        axes.set_ylim(base, base + height * 1.14)
+        if not fit.valid:
+            axes.set_ylim(base, base + height * 1.14)
         axes.legend(loc='upper right', fontsize=7)
         self.canvas.redraw()
         self._dragger = LabelDragger(self.canvas, axes)
@@ -107,36 +122,16 @@ class RoiAverageDialog(QDialog):
         reset.setToolTip('Put every peak label back where it started')
         reset.clicked.connect(lambda: self._dragger.reset())
         buttons.addButton(reset, QDialogButtonBox.ButtonRole.ActionRole)
-        preview = QPushButton('Preview export')
-        preview.setCheckable(True)
-        preview.setToolTip('Show the figure exactly as the spectrum preset will export it')
-        preview.toggled.connect(self._toggle_preview)
-        buttons.addButton(preview, QDialogButtonBox.ButtonRole.ActionRole)
-        save = QPushButton('Save figure...')
+        save = QPushButton('Export figure...')
         save.clicked.connect(self._save)
         buttons.addButton(save, QDialogButtonBox.ButtonRole.ActionRole)
         layout.addWidget(buttons)
     def _press(self, event) -> None:
         self._dragger.press(event)
-    def _toggle_preview(self, on: bool) -> None:
-        figure = self.canvas.figure
-        if on:
-            self._preview_snapshot = export_preset.snapshot_figure(figure)
-            export_preset.apply_spectrum_style(figure, export_preset.load())
-            self.canvas.redraw(keep_background=True)
-        else:
-            if self._preview_snapshot is not None:
-                export_preset.restore_figure(figure, self._preview_snapshot)
-                self._preview_snapshot = None
-            self.canvas.redraw()
     def _save(self) -> None:
-        from PyQt6.QtWidgets import QFileDialog
-        path, _ = QFileDialog.getSaveFileName(
-            self, 'Save ROI average', 'roi_average.png',
-            'PNG (*.png);;PDF (*.pdf);;TIFF (*.tif)')
-        if not path:
-            return
-        export_preset.save_spectrum_figure(self.canvas.figure, path)
+        from .spectrum_export import SpectrumExportDialog, labels_from_axes
+        labels = labels_from_axes(self.canvas.axes) if self._plot.fit is not None else []
+        SpectrumExportDialog(self, self._plot, labels, filename='roi_average.png').exec()
 
 class LineScanDialog(QDialog):
     def __init__(self, profile, parent=None):

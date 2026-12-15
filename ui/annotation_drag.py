@@ -54,12 +54,16 @@ class LabelDragger:
         self._active.xy = (self._origin[0] + dx, self._origin[1] + dy)
         self.canvas.draw_idle()
         if self._on_move is not None:
-            self._on_move()
+            self._on_move(self._active)
 
     def _release(self, _event) -> None:
         self._active = None
         self._origin = None
         self._pointer = None
+
+    @property
+    def active(self):
+        return self._active
 
     @property
     def dragging(self) -> bool:

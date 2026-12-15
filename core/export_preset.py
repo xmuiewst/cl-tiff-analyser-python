@@ -32,6 +32,7 @@ SPECTRUM_DEFAULTS = {
     'grid': True,
     'band': True,
     'label_plate': True,
+    'legend_frame': True,
 }
 
 SCALE_POSITIONS = (
@@ -83,7 +84,7 @@ def _merge_spectrum(raw) -> dict:
         merged['dpi'] = max(72, min(1200, int(merged['dpi'])))
     except (TypeError, ValueError):
         merged['dpi'] = SPECTRUM_DEFAULTS['dpi']
-    for key in ('bold', 'transparent', 'grid', 'band', 'label_plate'):
+    for key in ('bold', 'transparent', 'grid', 'band', 'label_plate', 'legend_frame'):
         merged[key] = bool(merged.get(key))
     merged['font_family'] = str(merged.get('font_family') or '')
     return merged
@@ -381,6 +382,7 @@ def _snapshot_legend(legend):
                    text.get_fontfamily()) for text in legend.get_texts()],
         'face': frame.get_facecolor() if frame is not None else None,
         'edge': frame.get_edgecolor() if frame is not None else None,
+        'frame_on': legend.get_frame_on(),
     }
 
 
@@ -392,6 +394,8 @@ def _restore_legend(legend, saved) -> None:
         text.set_fontsize(values[1])
         text.set_fontweight(values[2])
         text.set_fontfamily(values[3])
+    if saved.get('frame_on') is not None:
+        legend.set_frame_on(saved['frame_on'])
     frame = legend.get_frame()
     if frame is not None:
         if saved.get('face') is not None:
@@ -510,7 +514,29 @@ def _spectrum_plate(style: dict) -> str:
     return '#0b1016'
 
 
-def apply_spectrum_style(figure, preset: dict | None = None) -> str:
+def style_legend(legend, style: dict, foreground: str, face: str) -> None:
+    """Restyle a legend's text and frame; legend_frame=False drops border and background."""
+    if legend is None:
+        return
+    family = style.get('font_family') or None
+    weight = 'bold' if style.get('bold') else 'normal'
+    size = _spectrum_legend_size(style)
+    for text in legend.get_texts():
+        text.set_color(foreground)
+        text.set_fontsize(size)
+        text.set_fontweight(weight)
+        if family:
+            text.set_fontfamily(family)
+    framed = bool(style.get('legend_frame', True))
+    legend.set_frame_on(framed)
+    if framed:
+        frame = legend.get_frame()
+        if frame is not None:
+            frame.set_edgecolor(foreground)
+            frame.set_facecolor('none' if face == 'none' else face)
+
+
+def apply_spectrum_style(figure, preset: dict | None = None, labels: bool = True) -> str:
     """Restyle a spectrum figure: text, legend, peak labels, band and plate."""
     preset = load() if preset is None else preset
     style = spectrum_style(preset)
@@ -518,22 +544,12 @@ def apply_spectrum_style(figure, preset: dict | None = None) -> str:
     foreground = resolve_foreground(style)
     family = style.get('font_family') or None
     weight = 'bold' if style.get('bold') else 'normal'
-    legend_size = _spectrum_legend_size(style)
     label_size = _spectrum_label_size(style)
     plate = _spectrum_plate(style)
     for axes in figure.axes:
-        legend = axes.get_legend()
-        if legend is not None:
-            for text in legend.get_texts():
-                text.set_color(foreground)
-                text.set_fontsize(legend_size)
-                text.set_fontweight(weight)
-                if family:
-                    text.set_fontfamily(family)
-            frame = legend.get_frame()
-            if frame is not None:
-                frame.set_edgecolor(foreground)
-                frame.set_facecolor('none' if face == 'none' else face)
+        style_legend(axes.get_legend(), style, foreground, face)
+        if not labels:
+            continue
         for text in axes.texts:
             text.set_fontsize(label_size)
             text.set_fontweight(weight)

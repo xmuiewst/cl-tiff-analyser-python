@@ -4,40 +4,44 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.16.0] - 2026-12-15
+## [5.17.0] - 2026-12-15
 **中文** · **English**
 
 ### Added / 新增
 
 - Spectrum figures (ROI average, fitted spectrum, analysis report figure) get a preset of
   their own: the new **Spectrum** tab of **Image Preset → Edit preset...** - font family,
-  font size, bold, resolution, background/transparent, grid, the min-max band switch and
-  a plate behind the peak labels, with a live preview drawn from a four-peak sample.
+  font size, bold, resolution, background/transparent, grid, the min-max band switch, a
+  plate behind the peak labels, and a legend frame switch, with a live preview drawn from
+  a four-peak sample.
   / 光谱类图（ROI 平均光谱、带拟合的光谱、分析报告图）有了自己的预设：**Image Preset →
   Edit preset...** 里新增的 **Spectrum** 页签，可选字体、字号、加粗、分辨率、背景/透明、
-  网格、min-max 底纹开关和峰值标签衬底，右侧用一张四峰示例光谱实时预览。
+  网格、min-max 底纹开关、峰值标签衬底以及图例边框开关，右侧用一张四峰示例光谱实时预览。
 - The legend and the peak/FWHM labels now follow the preset as well. Before, only the
-  title, axis labels and ticks were restyled: the legend kept its hard-coded 7 pt and
-  the labels stayed at 7 pt whatever font the preset named.
+  title, axis labels and ticks were restyled: the legend kept its hard-coded 7 pt and the
+  labels stayed at 7 pt whatever font the preset named. `Legend frame and background`
+  switches the legend border and fill off.
   / 图例和峰值/半高宽标签现在也跟随预设。此前只有标题、坐标轴标签和刻度会改样式：图例固定
-  7 pt，标签固定 7 pt，预设里选的字体对它们不起作用。
-- Peak/FWHM labels can be dragged - in the ROI average window and in the spectrum
-  panel's fit mode - and `Reset labels` puts them back. The ROI average window also
-  has a `Preview export` switch that applies the preset to the visible figure, so the
-  label positions can be chosen against the real export look.
-  / 峰值/半高宽标签可以直接拖动——ROI 平均光谱窗口和光谱面板的拟合模式都支持，`Reset
-  labels` 把它们放回原位。ROI 平均光谱窗口还有 `Preview export` 开关，按预设样式原地
-  预览（底可暗可白、字体与衬底均与导出图一致），方便照着导出效果摆标签。
+  7 pt，标签固定 7 pt，预设里选的字体对它们不起作用。`Legend frame and background` 可以把
+  图例的边框与底色去掉。
+- Exporting a spectrum opens a layout window: the preview is the figure as the preset
+  renders it, clicking a peak/FWHM label selects it, and its colour, size and X/Y position
+  can be set there or by dragging. Every change redraws at once. The ROI average window's
+  `Export figure...`, the spectrum panel's Image → PNG and the Publication figure all use
+  the same window.
+  / 导出光谱图会弹出编排窗口：预览就是按预设渲染好的成品；点选某个峰值/半高宽标签，可设它
+  的颜色、字号与 X/Y 位置，也可直接拖动；改哪一项预览立即更新。ROI 平均光谱窗口的
+  `Export figure...`、光谱面板的 Image → PNG 和 Publication figure 都走这个窗口。
 
 ### Fixed / 修复
 
-- A low, broad peak's label could sit on top of the spectrum and hide it. Every label is
-  now anchored above the highest point of the curve - and of the min-max band - inside
-  its own x-window, staggered for peaks that sit close together, and the y-axis keeps
-  headroom so none of them leaves the axes.
-  / 低而宽的峰，其标签会压在光谱上把曲线挡住。现在每个标签取自己横坐标窗口内曲线（以及
-  min-max 底纹）的最高点再往上放，靠得近的峰错开高度，y 轴也留出余量，标签不会再跑出
-  坐标区。
+- A low, broad peak's label could sit on top of the spectrum and hide it, and two close
+  peaks' labels could overlap each other. Every label is now anchored above the highest
+  point of the curve - and of the min-max band - inside its own x-window; labels that
+  share a column are stacked by the label's real height, and the y-axis keeps headroom.
+  / 低而宽的峰，其标签会压在光谱上把曲线挡住；靠得近的两个峰，标签还会互相重叠。现在每个
+  标签取自己横坐标窗口内曲线（以及 min-max 底纹）的最高点再往上放，同一列的标签按标签实际
+  高度逐级错开，y 轴也留出余量。
 
 ## [5.15.0] - 2026-12-14
 **中文** · **English**

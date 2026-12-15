@@ -1686,25 +1686,29 @@ class MainWindow(QMainWindow):
         if self.data is None:
             return
         panel = self.total_spectrum if which == 'total' else self.roi_spectrum
+        if key == 'image':
+            from .spectrum_export import SpectrumExportDialog, labels_from_axes
+            plot = panel.export_plot()
+            if plot is None:
+                return
+            labels = labels_from_axes(panel.canvas.axes) if panel.fit_mode else []
+            SpectrumExportDialog(self, plot, labels,
+                                 filename=f'{which}_spectrum.png').exec()
+            return
         path, _ = QFileDialog.getSaveFileName(
             self, 'Export spectrum',
-            str(self.data.fullpath.with_name(f'{which}_spectrum'
-                                             f'{".png" if key == "image" else ".csv"}')),
-            'PNG (*.png)' if key == 'image' else 'CSV (*.csv)')
+            str(self.data.fullpath.with_name(f'{which}_spectrum.csv')),
+            'CSV (*.csv)')
         if not path:
             return
-        if key == 'image':
-            from core.export_preset import save_spectrum_figure
-            save_spectrum_figure(panel.canvas.figure, path)
-        else:
-            wavelengths = panel._wavelengths
-            intensities = panel._intensities
-            if wavelengths is None:
-                return
-            with open(path, 'w', encoding='utf-8') as handle:
-                handle.write('wavelength_nm,intensity\n')
-                for x, y in zip(wavelengths, intensities):
-                    handle.write(f'{x:.4f},{y:.6f}\n')
+        wavelengths = panel._wavelengths
+        intensities = panel._intensities
+        if wavelengths is None:
+            return
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write('wavelength_nm,intensity\n')
+            for x, y in zip(wavelengths, intensities):
+                handle.write(f'{x:.4f},{y:.6f}\n')
         self._status(f'Spectrum saved: {path}')
 
     def _run_analysis(self) -> None:
@@ -1794,13 +1798,10 @@ class MainWindow(QMainWindow):
                     handle.write(f'{x:.4f},{y:.6f}\n')
             self._status(f'Report saved: {path}')
             return
-        path, _ = QFileDialog.getSaveFileName(
-            self, 'Save publication figure',
-            str(self.data.fullpath.with_name('figure.png')),
-            'PNG (*.png);;PDF (*.pdf);;TIFF (*.tif)')
-        if not path:
+        from .spectrum_export import SpectrumExportDialog, labels_from_axes
+        panel = self.total_spectrum
+        plot = panel.export_plot()
+        if plot is None:
             return
-        figure = self.total_spectrum.canvas.figure
-        from core.export_preset import save_spectrum_figure
-        save_spectrum_figure(figure, path)
-        self._status(f'Figure saved: {path}')
+        labels = labels_from_axes(panel.canvas.axes) if panel.fit_mode else []
+        SpectrumExportDialog(self, plot, labels, filename='figure.png').exec()

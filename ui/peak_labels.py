@@ -7,25 +7,30 @@ PLATE = '#0b1016'
 PLATE_ALPHA = 0.85
 
 
-def peak_label_anchors(x, y, peaks, baseline, span, base, height, ceiling=None):
+def label_height_units(axes, font_size: float, lines: int = 2) -> float:
+    """Height of a two-line label in data units, so stacking keeps them apart."""
+    figure = axes.figure
+    height_pt = max(axes.get_position().height * figure.get_figheight() * 72.0, 1.0)
+    low, high = axes.get_ylim()
+    return abs(high - low) * (lines * font_size * 1.35) / height_pt
+
+
+def peak_label_anchors(x, y, peaks, baseline, span, base, height, ceiling=None, step=None):
     """Anchor for each peak label: the highest of the peak and of the curve under it."""
     ordered = sorted(peaks, key=lambda p: p.centre)
     anchors = []
-    previous = None
-    level = 0
-    limit = base + height * 1.02
+    gap = height * 0.11 if step is None else max(step, height * 0.04)
+    reach = span * 0.16
     for peak in ordered:
-        if previous is not None and (peak.centre - previous) < span * 0.10:
-            level = (level + 1) % 3
-        else:
-            level = 0
-        previous = peak.centre
         window = (x >= peak.centre - span * 0.09) & (x <= peak.centre + span * 0.09)
         curve = float(np.max(y[window])) if bool(np.any(window)) else 0.0
         if ceiling is not None:
             bright = float(np.max(ceiling[window])) if bool(np.any(window)) else 0.0
             curve = max(curve, bright)
         floor = max(float(peak.amplitude + baseline), curve)
-        anchor = floor + height * (0.02 + 0.11 * level)
-        anchors.append((float(peak.centre), float(min(anchor, limit))))
+        anchor = floor + height * 0.02
+        for previous_x, previous_y in anchors:
+            if abs(peak.centre - previous_x) < reach and anchor < previous_y + gap:
+                anchor = previous_y + gap
+        anchors.append((float(peak.centre), float(anchor)))
     return anchors

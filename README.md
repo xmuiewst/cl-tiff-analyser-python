@@ -301,7 +301,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 对话框是**左右分栏**：左边控件放在可滚动区域里，右边是**实时预览**——直接用当前打开的那张图渲染（真实标题、色图、显示范围和物理比例尺），改任何一项立刻重绘，所见即导出。设置保存到 `%APPDATA%\CL-Analyser\settings.json`。
 
-**地图、线扫用下面这套地图预设；光谱类图用 Spectrum 页签里的光谱预设**（见 8.2）：
+**地图、线扫用下面这套地图预设；光谱类图用 Spectrum 页签里的光谱预设**（见 8.1.2）：
 
 | 导出位置 | 使用的预设 |
 | --- | --- |
@@ -343,7 +343,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 导入时会校验：不是合法 JSON、`kind` 对不上、字号或 dpi 越界，都会被拒绝或夹到合法范围，不会把界面搞坏。
 
-### 8.2 光谱导出预设
+### 8.1.2 光谱导出预设
 
 光谱类图（ROI 平均光谱、带拟合的光谱、分析报告图）用另一套预设：**Image Preset → Edit preset...** 里的 **Spectrum** 页签，和地图预设互不影响：
 
@@ -357,10 +357,13 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 | Grid lines | 网格开关 |
 | Min-max band | ROI 平均光谱的 min–max 阴影带，关掉后导出图不画底纹 |
 | Plate behind peak labels | 峰值标签的半透明衬底，关掉后只剩文字 |
+| Legend frame and background | 图例的边框和底色，关掉后图例只剩文字 |
 
 右侧预览是一张四峰示例光谱（含一个低而宽的峰），改任何一项立即重绘，看到的即导出的样子。
 
-**峰值 / 半高宽标签可以拖动**：在 ROI 平均光谱窗口（或主界面光谱面板切到拟合模式后）按住标签直接拖到想要的位置；ROI 平均光谱窗口另有 `Preview export`（按预设样式原地预览：暗底/白底、字体、衬底都与导出图一致）和 `Reset labels`（标签放回自动位置）。自动位置会让标签避开它下方的那段光谱和 min–max 阴影带。
+**导出时会弹出编排窗口**（ROI 平均光谱窗口的 `Export figure...`，主界面光谱面板的 Image → PNG、Publication figure 同样走这里）：先看到按预设渲染好的成品预览；在预览里点一个峰值/半高宽标签（或在下拉里选），就能改它的**颜色、字号和 X / Y 位置**，也可以直接在预览上拖动；改哪一项预览立刻更新。`Reset labels` 把标签放回自动位置，`Save figure...` 存图。
+
+自动位置会让标签避开它下方的那段光谱和 min–max 阴影带；靠得近的峰会按标签的实际高度错开，export 前也可以在编排窗口里手动挪开。ROI 平均光谱窗口和光谱面板里同样可以按住标签直接拖。
 
 主图的坐标是全图坐标，ROI 图的坐标是 ROI 局部坐标，两者自动换算。两个图的选择互不影响：在主图点像素只改主图光谱，在 ROI 图点像素只改 ROI 光谱。
 **ROI 光谱的两种模式**：框好 ROI 后默认显示平均值（标题 `ROI Average Spectrum`）；在 ROI 图上点任意像素，切换为该像素的光谱（标题 `ROI pixel [r, c]`），再框选一次即恢复平均。
@@ -741,10 +744,13 @@ Spectrum figures (ROI average, fitted spectrum, analysis report figure) follow t
 | Grid lines | on or off |
 | Min-max band | the shaded min–max band of the ROI average; off = no band in the export |
 | Plate behind peak labels | translucent plate behind the FWHM label; off = bare text |
+| Legend frame and background | the legend's border and fill; off leaves bare text |
 
 The preview is a four-peak sample spectrum (including a low, broad peak); change anything and it redraws at once, so what you see is what gets exported.
 
-**Peak / FWHM labels can be dragged**: in the ROI average window (or in the main window's spectrum panel once fit mode is on), press a label and drag it where you want it. The ROI average window also has `Preview export` (applies the preset to the visible figure) and `Reset labels`. Automatic placement keeps a label clear of the spectrum and the min–max band underneath it.
+**Exporting opens a layout window** (`Export figure...` in the ROI average window; Image → PNG and Publication figure from the spectrum panel use the same one): the preview is the figure exactly as the preset renders it. Click a peak/FWHM label on the preview (or pick it from the list) to set its **colour, size and X / Y position**, or drag it directly; every change redraws at once. `Reset labels` returns them to automatic placement, `Save figure...` writes the file.
+
+Automatic placement keeps each label clear of the spectrum and the min–max band underneath it, and staggers close peaks by the label's real height; the layout window is there to nudge them by hand. Labels can also be dragged in the ROI average window and in the spectrum panel once fit mode is on.
 
 ### The seven mapping buttons
 

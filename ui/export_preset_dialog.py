@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
                              QWidget)
 
 from core import export_preset
-from .peak_labels import PALETTE, PLATE, PLATE_ALPHA, peak_label_anchors
+from .peak_labels import (PALETTE, PLATE, PLATE_ALPHA, label_height_units,
+                          peak_label_anchors)
 from .widgets import PlotCanvas
 
 
@@ -110,6 +111,11 @@ class SpectrumPresetPage(QWidget):
             'turn it off for bare text.')
         form.addRow('', self.plate_check)
 
+        self.legend_frame_check = QCheckBox('Legend frame and background')
+        self.legend_frame_check.setToolTip(
+            'Off draws the legend as bare text over the plot - no border, no box.')
+        form.addRow('', self.legend_frame_check)
+
         scroller = QScrollArea()
         scroller.setWidget(form_host)
         scroller.setWidgetResizable(True)
@@ -123,7 +129,7 @@ class SpectrumPresetPage(QWidget):
         for widget in (self.background_combo, self.font_combo):
             widget.currentIndexChanged.connect(self.refresh)
         for widget in (self.transparent_check, self.bold_check, self.grid_check,
-                       self.band_check, self.plate_check):
+                       self.band_check, self.plate_check, self.legend_frame_check):
             widget.toggled.connect(self.refresh)
         self.size_spin.valueChanged.connect(self.refresh)
         self.dpi_spin.valueChanged.connect(self.refresh)
@@ -139,6 +145,7 @@ class SpectrumPresetPage(QWidget):
             'grid': self.grid_check.isChecked(),
             'band': self.band_check.isChecked(),
             'label_plate': self.plate_check.isChecked(),
+            'legend_frame': self.legend_frame_check.isChecked(),
         }
 
     def load(self, style: dict | None) -> None:
@@ -154,6 +161,7 @@ class SpectrumPresetPage(QWidget):
         self.grid_check.setChecked(bool(style.get('grid', True)))
         self.band_check.setChecked(bool(style.get('band', True)))
         self.plate_check.setChecked(bool(style.get('label_plate', True)))
+        self.legend_frame_check.setChecked(bool(style.get('legend_frame', True)))
 
     def refresh(self) -> None:
         style = self.values()
@@ -171,8 +179,17 @@ class SpectrumPresetPage(QWidget):
         top = float(high.max()) if ceiling is not None else float(y.max())
         height = max(top - base, 1.0)
         span = float(x.max() - x.min())
+        axes.set_xlim(float(x.min()), float(x.max()))
+        axes.set_ylim(base, base + height * 1.14)
+        label_size = max(4, int(style.get('font_size', 10)) - 3)
+        step = label_height_units(axes, label_size)
         anchors = peak_label_anchors(x, y, peaks, 0.0, span, base, height,
-                                     ceiling=ceiling)
+                                     ceiling=ceiling, step=step)
+        if anchors:
+            needed = max(item[1] for item in anchors) + step * 1.6
+            low, top_now = axes.get_ylim()
+            if needed > top_now:
+                axes.set_ylim(low, needed)
         for index, (peak, (_px, y_position)) in enumerate(zip(peaks, anchors)):
             colour = PALETTE[index % len(PALETTE)]
             sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
@@ -185,8 +202,6 @@ class SpectrumPresetPage(QWidget):
                           ha='center', va='bottom',
                           bbox=dict(boxstyle='round,pad=0.2', facecolor=PLATE,
                                     edgecolor=colour, alpha=PLATE_ALPHA))
-        axes.set_xlim(float(x.min()), float(x.max()))
-        axes.set_ylim(base, base + height * 1.14)
         axes.set_title('4 peaks, R2 = 0.9612')
         axes.set_xlabel('Wavelength (nm)')
         axes.set_ylabel('Intensity')
