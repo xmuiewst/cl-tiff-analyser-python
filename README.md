@@ -220,14 +220,15 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | --- | --- |
 | 主图点像素 | 红色方框标出该像素，右上显示其光谱 |
 | ROI 图点像素 | ROI 图上同样出现红色方框（局部坐标），光谱切换到该像素 |
-| 框 ROI 第一点 | 青色圆圈标出，状态栏提示点对角 |
-| 框 ROI 第二点 | 黄色虚线框，ROI 图与 ROI 光谱同步更新 |
+| 框 ROI（Select ROI） | 在主图上按住拖动拉出矩形框；框内按住可整体移动，拖 8 个手柄（四角/四边）改大小；按 **Enter** 确认、**Esc** 取消；确认后 ROI 图与 ROI 光谱才更新 |
 | 线扫第一点 | 青色圆圈标出；主图与 ROI 图同步显示（ROI 图上取点自动换算成全图坐标）|
 | 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；Save figure 一次导出这三张图 |
 | ROI 平均 | 弹出结果窗口：均值曲线 + min-max 带 + 多峰拟合标注 |
 | 测量 | 在主图**或 ROI 图**上按住拖动即可量一段距离 |
 
 **快捷栏**（菜单栏下方）：`Select pixel` / `Select ROI` / `Line scan` / `Measure`。测量也可从右侧 Measurement 分组的 Measure 按钮启动。
+
+**ROI 框选**：`Select ROI` 后在主图上拖出一个矩形（拖动时显示尺寸）；框内拖动整体平移，四角/四边手柄改大小（光标随位置变成 ↕ ↔ ⤡）；按 `Enter` 确认后 ROI 图与 ROI 光谱才更新并把本次选择写进 ROI；`Esc` 取消重画。
 
 **标尺支持多个并存**：每次拖动生成一条，颜色自动轮换（青、黄、红、蓝、紫），中点标注距离。右侧 Measurement 分组列出所有标尺，每项右侧有 `x` 可单独删除，底部 `Clear all` 一次清空，`Reset label positions` 一键把所有标签放回线旁（清掉拖动偏移）。
 
@@ -672,14 +673,15 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 | --- | --- |
 | Click the main map | Red box marks the pixel (full coordinates), the top-right spectrum follows |
 | Click the ROI map | Red box marks the pixel (ROI-local coordinates), the bottom-right spectrum follows |
-| First ROI corner | Cyan circle, status bar asks for the opposite corner |
-| Second ROI corner | Yellow dashed rectangle, the ROI map and ROI spectrum update |
+| Select ROI | Drag a rectangle on the main map; drag inside it to move, drag any of the 8 handles (corners/edges) to resize; press **Enter** to confirm, **Esc** to cancel; the ROI map and spectrum update only after Enter |
 | First line-scan point | Cyan circle, shown on both maps (ROI picks are converted to full coordinates) |
 | Second line-scan point | Both maps draw the path, then a result window opens: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
 | ROI average | Result window: mean curve, min-max band, multi-peak fit annotations |
 | Measure | **Drag** on the main map or the ROI map to measure a span |
 
 **Toolbar** (under the menu bar): `Select pixel` / `Select ROI` / `Line scan` / `Measure`. Measuring also starts from the Measure button in the Measurement group.
+
+**ROI box**: after `Select ROI`, drag a rectangle on the main map (its size is shown while dragging); drag inside it to move the whole box, drag any of the 8 corner/edge handles to resize (the cursor changes to ↕ ↔ ⤡). Press `Enter` to confirm - only then do the ROI map and spectrum update and the selection become the ROI; `Esc` cancels and lets you draw again.
 
 **Rulers stack.** Each drag adds one, cycling through cyan, yellow, red, blue and purple, with the length printed at its midpoint. The Measurement group lists them all; the `x` on each row deletes that ruler, `Clear all` empties the list, and `Reset label positions` puts every label back beside its line, discarding dragged offsets.
 

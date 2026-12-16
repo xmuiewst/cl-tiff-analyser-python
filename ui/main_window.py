@@ -255,7 +255,7 @@ class MainWindow(QMainWindow):
         bar.setIconSize(QSize(18, 18))
         actions = (
             ('Select pixel', self._start_pick, 'Click a pixel to read its spectrum'),
-            ('Select ROI', self._start_roi, 'Click two opposite corners'),
+            ('Select ROI', self._start_roi, 'Drag a box, adjust it, then press Enter'),
             ('Line scan', self._run_analysis_linescan, 'Click two points along a line'),
             ('Measure', self._start_measure, 'Click two points to read the distance'),
         )
@@ -632,6 +632,8 @@ class MainWindow(QMainWindow):
         self.total_map.fwhmChanged.connect(lambda key: self._set_mapping('total', key))
         self.total_map.pixelClicked.connect(lambda r, c: self._pick_pixel(r, c, 'total'))
         self.total_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'total'))
+        self.total_map.roiConfirmed.connect(self._confirm_roi_box)
+        self.total_map.roiCancelled.connect(self._roi_selection_cancelled)
         self.roi_map.mappingRequested.connect(lambda key: self._set_mapping('roi', key))
         self.roi_map.fwhmChanged.connect(lambda key: self._set_mapping('roi', key))
         self.roi_map.pixelClicked.connect(lambda r, c: self._pick_pixel(r, c, 'roi'))
@@ -781,8 +783,8 @@ class MainWindow(QMainWindow):
         self.total_spectrum.clear_spectrum(
             'Click a pixel on the map to see its spectrum')
         self.roi_map.view.clear(
-            'Press Select ROI, then click two opposite\n'
-            'corners on the main map to frame a region')
+            'Press Select ROI, drag a box on the\n'
+            'main map, then press Enter to confirm')
         self.roi_spectrum.clear_spectrum(
             'Frame an ROI to see its average spectrum')
 
@@ -912,10 +914,10 @@ class MainWindow(QMainWindow):
         self._roi_cache = None
         if self.data is None or len(self.roi_points) != 2:
             hint = ('Import a TIFF, then press Select ROI\n'
-                    'and click two opposite corners on the main map') \
+                    'and drag a box on the main map') \
                 if self.data is None else \
-                ('Press Select ROI, then click two opposite\n'
-                 'corners on the main map to frame a region')
+                ('Press Select ROI, drag a box on the\n'
+                 'main map, then press Enter to confirm')
             self.roi_map.view.clear(hint)
             self.roi_map.title_label.setText('ROI Mapping')
             self.roi_spectrum.clear_spectrum('Frame an ROI to see its average spectrum')
@@ -1230,12 +1232,14 @@ class MainWindow(QMainWindow):
         self.roi_points = []
         self._ensure_mapping_view()
         self.picking_mode = 'roi'
+        self.total_map.view.set_pending_corner(None, None)
+        self.total_map.view.clear_pending_roi()
         self.total_map.view.set_pick_mode('roi')
         self.total_map.view.set_roi(None)
         self.roi_map.view.clear()
         self.roi_spectrum.clear_spectrum()
-        self.roi_status.setText('ROI: click two opposite corners on the main map')
-        self._status('Select ROI: click two opposite corners on the main map.')
+        self.roi_status.setText('ROI: drag a box on the main map, Enter to confirm')
+        self._status('Select ROI: drag a box on the main map; drag inside to move, handles to resize, Enter to confirm, Esc to cancel.')
     def _on_view_corner(self, row: int, col: int, which: str = 'total') -> None:
         if self.picking_mode != 'linescan':
             if which == 'total':
@@ -1315,6 +1319,33 @@ class MainWindow(QMainWindow):
         self.total_map.view.set_roi(bounds)
         self._render_roi()
         self._status(f'ROI set: {bounds.rows} x {bounds.cols} pixels.')
+
+    def _confirm_roi_box(self, row0: int, col0: int, row1: int, col1: int) -> None:
+        if self.data is None:
+            return
+        self.roi_points = [(int(row0), int(col0)), (int(row1), int(col1))]
+        self.picking_mode = 'pixel'
+        self.total_map.view.set_pending_corner(None, None)
+        self.total_map.view.clear_pending_roi()
+        self.total_map.view.set_pick_mode('pixel')
+        bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
+                              self._working_cube().shape[0], self._working_cube().shape[1])
+        if not bounds.valid:
+            self.roi_status.setText('ROI: invalid, please reselect')
+            return
+        self.roi_selected_pixel = None
+        self.roi_map.view.set_marker(None, None)
+        self.roi_status.setText(f'ROI: {bounds.rows} x {bounds.cols} px')
+        self.total_map.view.set_roi(bounds)
+        self._render_roi()
+        self._status(f'ROI set: {bounds.rows} x {bounds.cols} pixels.')
+
+    def _roi_selection_cancelled(self) -> None:
+        if self.picking_mode != 'roi':
+            return
+        self.roi_status.setText('ROI: drag a box on the main map, Enter to confirm')
+        self._status('ROI selection cancelled. Drag a box again, or press Select ROI to restart.')
+
     def _on_display_mode(self) -> None:
         if self.data is None:
             return

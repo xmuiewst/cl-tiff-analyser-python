@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   直接把 core 能力暴露出去——不依赖 Qt，也不需要额外装包。工具：`read_tiff`、`compute_mapping`
   （可输出 PNG / npy）、`get_spectrum`、`fit_spectrum`、`fit_trend`、`denoise`、`export_ome_tiff`、
   `get_preset`；`--list` / `--call` 便于本地调试。安装版用 `CL-Analyser.exe --mcp` 即可直接跑 MCP（无需 Python 环境）。
+- **ROI selection is now a draggable box**: `Select ROI` → drag a rectangle on the main map;
+  drag inside to move it, drag any of the 8 corner/edge handles to resize (the cursor changes);
+  press Enter to confirm, Esc to cancel. The ROI map and spectrum update only after Enter.
+  / **ROI 改为可拖动/缩放的选框**：`Select ROI` 后在主图上按住拖出矩形；框内按住整体移动，8 个
+  手柄（四角/四边）改大小、光标随位置变化；按 `Enter` 确认、`Esc` 取消；确认后 ROI 图与 ROI 光谱
+  才更新。
 
 ## [5.20.0] - 2026-12-17
 **中文** · **English**

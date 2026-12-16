@@ -59,6 +59,8 @@ class ImageView(QWidget):
     roiCornerPicked = pyqtSignal(int, int)
     measurePicked = pyqtSignal(int, int)
     measureCompleted = pyqtSignal(int, int, int, int)
+    roiConfirmed = pyqtSignal(int, int, int, int)
+    roiCancelled = pyqtSignal()
     activated = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,7 +69,13 @@ class ImageView(QWidget):
         self._marker = None
         self._roi = None
         self._pending_corner = None
+        self._pending_roi = None
+        self._roi_drag_mode = None
+        self._roi_drag_origin = None
+        self._roi_drag_rect = None
+        self._roi_before_drag = None
         self._pick_mode = 'pixel'
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._origin = QPointF(0, 0)
         self._scale = 1.0
         self._vmin = 0.0
@@ -91,7 +99,11 @@ class ImageView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._label)
     def set_pick_mode(self, mode: str) -> None:
+        if mode != 'roi' and self._pending_roi is not None:
+            self.clear_pending_roi()
         self._pick_mode = mode
+        if mode == 'roi':
+            self.setFocus()
 
     def set_colour_bar_visible(self, on: bool) -> None:
         self._show_bar = on
@@ -101,6 +113,11 @@ class ImageView(QWidget):
         self._marker = None
         self._roi = None
         self._pending_corner = None
+        self._pending_roi = None
+        self._roi_drag_mode = None
+        self._roi_drag_origin = None
+        self._roi_drag_rect = None
+        self._roi_before_drag = None
         self._scan_line = None
         self._measures = []
         self._drag_start = None
@@ -122,6 +139,156 @@ class ImageView(QWidget):
     def set_pending_corner(self, row: int | None, col: int | None) -> None:
         self._pending_corner = None if row is None else (row, col)
         self._redraw()
+
+    def clear_pending_roi(self) -> None:
+        had = self._pending_roi is not None or self._roi_drag_mode is not None
+        self._pending_roi = None
+        self._roi_drag_mode = None
+        self._roi_drag_origin = None
+        self._roi_drag_rect = None
+        self._roi_before_drag = None
+        if had:
+            self._redraw()
+
+    def pending_roi_bounds(self):
+        if self._pending_roi is None:
+            return None
+        x0, y0, x1, y1 = self._pending_roi
+        rows, cols = self._shape
+        if not rows or not cols:
+            return None
+        c0 = max(1, min(cols, int(np.floor(min(x0, x1))) + 1))
+        c1 = max(1, min(cols, int(np.ceil(max(x0, x1)))))
+        r0 = max(1, min(rows, int(np.floor(min(y0, y1))) + 1))
+        r1 = max(1, min(rows, int(np.ceil(max(y0, y1)))))
+        if c1 < c0 or r1 < r0:
+            return None
+        return r0, c0, r1, c1
+
+    def _screen_to_image(self, position):
+        if self._scale <= 0:
+            return None
+        cols, rows = float(self._shape[1]), float(self._shape[0])
+        x = (position.x() - self._origin.x()) / self._scale
+        y = (position.y() - self._origin.y()) / self._scale
+        return max(0.0, min(cols, x)), max(0.0, min(rows, y))
+
+    def _image_to_screen(self, x: float, y: float) -> QPointF:
+        return QPointF(self._origin.x() + x * self._scale,
+                       self._origin.y() + y * self._scale)
+
+    def _roi_screen_rect(self, rect=None) -> QRectF:
+        x0, y0, x1, y1 = self._pending_roi if rect is None else rect
+        return QRectF(self._image_to_screen(min(x0, x1), min(y0, y1)),
+                      self._image_to_screen(max(x0, x1), max(y0, y1)))
+
+    @staticmethod
+    def _roi_handle_points(rect: QRectF):
+        cx = (rect.left() + rect.right()) / 2.0
+        cy = (rect.top() + rect.bottom()) / 2.0
+        return [(rect.left(), rect.top()), (cx, rect.top()), (rect.right(), rect.top()),
+                (rect.right(), cy), (rect.right(), rect.bottom()), (cx, rect.bottom()),
+                (rect.left(), rect.bottom()), (rect.left(), cy)]
+
+    def _roi_handle_at(self, position):
+        if self._pending_roi is None:
+            return None
+        rect = self._roi_screen_rect()
+        left, right, top, bottom = rect.left(), rect.right(), rect.top(), rect.bottom()
+        cx, cy = (left + right) / 2.0, (top + bottom) / 2.0
+        candidates = (('nw', left, top), ('ne', right, top), ('se', right, bottom),
+                      ('sw', left, bottom), ('n', cx, top), ('e', right, cy),
+                      ('s', cx, bottom), ('w', left, cy))
+        best = None
+        best_d = 8.0
+        for name, hx, hy in candidates:
+            d = max(abs(position.x() - hx), abs(position.y() - hy))
+            if d <= best_d:
+                best = name
+                best_d = d
+        return best
+
+    def _in_image(self, position) -> bool:
+        if self._pixmap is None or self._scale <= 0:
+            return False
+        x0 = self._origin.x()
+        y0 = self._origin.y()
+        x1 = x0 + self._shape[1] * self._scale
+        y1 = y0 + self._shape[0] * self._scale
+        return x0 <= position.x() <= x1 and y0 <= position.y() <= y1
+
+    def _roi_inside(self, position) -> bool:
+        if self._pending_roi is None:
+            return False
+        return self._roi_screen_rect().contains(position)
+
+    def _roi_mouse_press(self, position) -> None:
+        self.setFocus()
+        handle = self._roi_handle_at(position)
+        if handle is not None:
+            self._roi_drag_mode = handle
+            point = self._screen_to_image(position)
+            self._roi_drag_origin = point
+            self._roi_drag_rect = list(self._pending_roi)
+            return
+        if self._roi_inside(position):
+            self._roi_drag_mode = 'move'
+            self._roi_drag_origin = self._screen_to_image(position)
+            self._roi_drag_rect = list(self._pending_roi)
+            return
+        if not self._in_image(position):
+            return
+        point = self._screen_to_image(position)
+        if point is None:
+            return
+        self._roi_drag_mode = 'new'
+        self._roi_drag_origin = point
+        self._roi_drag_rect = None
+        self._roi_before_drag = list(self._pending_roi) if self._pending_roi is not None else None
+        self._pending_roi = [point[0], point[1], point[0], point[1]]
+        self._redraw()
+
+    def _roi_apply_drag(self, point) -> None:
+        if self._roi_drag_mode is None or self._roi_drag_origin is None:
+            return
+        x, y = point
+        cols, rows = float(self._shape[1]), float(self._shape[0])
+        mode = self._roi_drag_mode
+        if mode == 'new':
+            ox, oy = self._roi_drag_origin
+            self._pending_roi = [min(ox, x), min(oy, y), max(ox, x), max(oy, y)]
+        elif mode == 'move':
+            ox, oy = self._roi_drag_origin
+            x0, y0, x1, y1 = self._roi_drag_rect
+            dx = max(-x0, min(cols - x1, x - ox))
+            dy = max(-y0, min(rows - y1, y - oy))
+            self._pending_roi = [x0 + dx, y0 + dy, x1 + dx, y1 + dy]
+        elif mode in ('nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'):
+            x0, y0, x1, y1 = self._roi_drag_rect
+            if 'w' in mode:
+                x0 = max(0.0, min(x, x1 - 1.0))
+            if 'e' in mode:
+                x1 = min(cols, max(x, x0 + 1.0))
+            if 'n' in mode:
+                y0 = max(0.0, min(y, y1 - 1.0))
+            if 's' in mode:
+                y1 = min(rows, max(y, y0 + 1.0))
+            self._pending_roi = [x0, y0, x1, y1]
+
+    def _roi_hover_cursor(self, position) -> None:
+        handle = self._roi_handle_at(position)
+        if handle in ('nw', 'se'):
+            self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        elif handle in ('ne', 'sw'):
+            self.setCursor(Qt.CursorShape.SizeBDiagCursor)
+        elif handle in ('n', 's'):
+            self.setCursor(Qt.CursorShape.SizeVerCursor)
+        elif handle in ('e', 'w'):
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+        elif self._roi_inside(position):
+            self.setCursor(Qt.CursorShape.SizeAllCursor)
+        else:
+            self.unsetCursor()
     def set_scan_line(self, start=None, end=None) -> None:
         if start is None:
             self._scan_line = None
@@ -214,6 +381,29 @@ class ImageView(QWidget):
             painter.drawRect(int(top_left.x()), int(top_left.y()),
                              int(bottom_right.x() - top_left.x()),
                              int(bottom_right.y() - top_left.y()))
+        if self._pending_roi is not None:
+            rect = self._roi_screen_rect()
+            pen = QPen(QColor('#8be9fd'))
+            pen.setWidth(2)
+            pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(int(rect.left()), int(rect.top()),
+                             int(rect.width()), int(rect.height()))
+            painter.setPen(QPen(QColor('#8be9fd')))
+            painter.setBrush(QColor('#8be9fd'))
+            for hx, hy in self._roi_handle_points(rect):
+                painter.drawRect(int(hx) - 3, int(hy) - 3, 6, 6)
+            bounds = self.pending_roi_bounds()
+            if bounds is not None:
+                r0, c0, r1, c1 = bounds
+                painter.setPen(QPen(QColor('#8be9fd')))
+                text = f'{c1 - c0 + 1} x {r1 - r0 + 1}'
+                ty = int(rect.top()) - 6
+                if ty < 12:
+                    ty = int(rect.bottom()) + 14
+                painter.drawText(int(rect.left()) + 2, ty, text)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
         if self._pending_corner is not None:
             row, col = self._pending_corner
             centre = to_screen(row, col)
@@ -344,6 +534,9 @@ class ImageView(QWidget):
             self._drag_current = point
             self._redraw()
             return
+        if self._pick_mode == 'roi':
+            self._roi_mouse_press(event.position())
+            return
         position = event.position()
         if self._scale <= 0:
             return
@@ -354,9 +547,7 @@ class ImageView(QWidget):
             return
         if self._pick_mode == 'off':
             return
-        if self._pick_mode == 'roi':
-            self.roiCornerPicked.emit(row, col)
-        elif self._pick_mode == 'linescan':
+        if self._pick_mode == 'linescan':
             self.roiCornerPicked.emit(row, col)
         elif self._pick_mode == 'measure':
             self.measurePicked.emit(row, col)
@@ -418,6 +609,14 @@ class ImageView(QWidget):
         return None
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._roi_drag_mode is not None:
+            point = self._screen_to_image(event.position())
+            if point is not None:
+                self._roi_apply_drag(point)
+                self._redraw()
+            return
+        if self._pick_mode == 'roi' and self._pending_roi is not None:
+            self._roi_hover_cursor(event.position())
         if self._label_drag is not None:
             delta = event.position() - self._label_drag['origin']
             base = self._label_drag['offset']
@@ -435,6 +634,18 @@ class ImageView(QWidget):
         self._redraw()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._roi_drag_mode is not None and event.button() == Qt.MouseButton.LeftButton:
+            mode = self._roi_drag_mode
+            self._roi_drag_mode = None
+            self._roi_drag_origin = None
+            self._roi_drag_rect = None
+            rect = self._pending_roi
+            if mode == 'new' and rect is not None:
+                if (rect[2] - rect[0]) < 0.05 or (rect[3] - rect[1]) < 0.05:
+                    self._pending_roi = self._roi_before_drag
+            self._roi_before_drag = None
+            self._redraw()
+            return
         if self._label_drag is not None:
             self._label_drag = None
             return
@@ -452,6 +663,20 @@ class ImageView(QWidget):
         if watched is self._label and event.type() == QEvent.Type.Resize:
             self._redraw()
         return super().eventFilter(watched, event)
+
+    def keyPressEvent(self, event) -> None:
+        if self._pick_mode == 'roi':
+            key = event.key()
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                bounds = self.pending_roi_bounds()
+                if bounds is not None:
+                    self.roiConfirmed.emit(*bounds)
+                return
+            if key == Qt.Key.Key_Escape:
+                self.clear_pending_roi()
+                self.roiCancelled.emit()
+                return
+        super().keyPressEvent(event)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
