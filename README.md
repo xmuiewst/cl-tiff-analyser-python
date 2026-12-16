@@ -543,6 +543,39 @@ cube, label, explained = apply_denoise(data.spectral_cube, 'pca4')
 write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths)
 ```
 
+### 14.1 MCP 服务器（无界面）
+
+`mcp_server.py` 是无界面的 MCP（Model Context Protocol）服务器，走 stdio JSON-RPC，不依赖 PyQt，也不需要额外装包（只用标准库 + numpy + 现有 core）。
+
+启动：`python mcp_server.py`（由 MCP 客户端拉起，JSON-RPC 走 stdin/stdout）。
+
+| 工具 | 作用 |
+| --- | --- |
+| `read_tiff` | 读文件：尺寸、波长轴、像素尺寸、层、警告 |
+| `compute_mapping` | 算映射（intensity / peak_wl / peak_intensity / centroid / band_ratio / integrated_top / fit_rsquare / fwhm / fwhm_gauss / fwhm_lorentz），可带 band、ROI、smoothing、denoise，并输出 PNG / npy |
+| `get_spectrum` | 单像素或 ROI 平均光谱（含峰值、质心、总强度），可写 CSV |
+| `fit_spectrum` | 多峰高斯/洛伦兹拟合 |
+| `fit_trend` | Varshni / Arrhenius / linear / quadratic / power 拟合 |
+| `denoise` | SG / PCA 降噪统计 |
+| `export_ome_tiff` | 裁剪导出 ODEMIS 兼容 OME-TIFF |
+| `get_preset` | 当前地图导出预设 |
+
+本地调试：`python mcp_server.py --list`；`python mcp_server.py --call read_tiff "{\"path\":\"scan.ome.tiff\"}"`。
+
+MCP 客户端配置示例：
+
+```json
+{
+  "mcpServers": {
+    "cl-tiff-analyser": {
+      "command": "python",
+      "args": ["C:/path/to/odemis-tiff-analyser-python/mcp_server.py"]
+    }
+  }
+}
+```
+
+坐标一律 1-based；`roi` 为 `[row_start, col_start, row_end, col_end]`（含端点）；`band` 为 `[low, high]`（nm）。
 
 ### 15. 参数速查
 
@@ -1018,6 +1051,40 @@ values, info = compute_mapping(data, 'fwhm_gauss', (400, 600))
 cube, label, explained = apply_denoise(data.spectral_cube, 'pca4')
 write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths)
 ```
+
+### Headless MCP server
+
+`mcp_server.py` is a headless MCP (Model Context Protocol) server over stdio JSON-RPC. It imports no Qt and needs no extra package (stdlib + numpy + the existing core).
+
+Run: `python mcp_server.py` (launched by the MCP client; JSON-RPC on stdin/stdout).
+
+| Tool | Purpose |
+| --- | --- |
+| `read_tiff` | shape, wavelength axis, pixel size, layers, warnings |
+| `compute_mapping` | any mapping (intensity / peak_wl / peak_intensity / centroid / band_ratio / integrated_top / fit_rsquare / fwhm / fwhm_gauss / fwhm_lorentz) with band, ROI, smoothing, denoise; optional PNG / npy output |
+| `get_spectrum` | pixel or ROI-mean spectrum (peak, centroid, total); optional CSV |
+| `fit_spectrum` | multi-peak Gaussian/Lorentzian fit |
+| `fit_trend` | Varshni / Arrhenius / linear / quadratic / power |
+| `denoise` | SG / PCA denoise statistics |
+| `export_ome_tiff` | cropped ODEMIS-compatible OME-TIFF |
+| `get_preset` | current map export preset |
+
+Local debugging: `python mcp_server.py --list`; `python mcp_server.py --call read_tiff "{\"path\":\"scan.ome.tiff\"}"`.
+
+MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "cl-tiff-analyser": {
+      "command": "python",
+      "args": ["C:/path/to/odemis-tiff-analyser-python/mcp_server.py"]
+    }
+  }
+}
+```
+
+Coordinates are 1-based; `roi` is `[row_start, col_start, row_end, col_end]` inclusive; `band` is `[low, high]` in nm.
 
 ### Notes
 
