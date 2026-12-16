@@ -198,8 +198,8 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 | --- | --- |
 | read_tiff | 尺寸、波长轴、像素尺寸、层、警告 |
 | compute_mapping | 任意映射（可带 band / ROI / smoothing / denoise），可选输出 PNG / npy |
-| get_spectrum | 单像素或 ROI 平均光谱（峰值/质心/总强度），可选 CSV |
-| fit_spectrum | 多峰高斯/洛伦兹拟合 |
+| get_spectrum | 单像素或 ROI 平均光谱（峰值/质心/总强度），可选 CSV 或光谱 PNG（`output_png`，按光谱预设渲染） |
+| fit_spectrum | 多峰高斯/洛伦兹拟合；可选拟合图 PNG（`output_png`，带拟合曲线与峰值标签） |
 | fit_trend | Varshni / Arrhenius / Linear / Quadratic / Power |
 | denoise | SG / PCA 降噪统计 |
 | export_ome_tiff | 裁剪导出 ODEMIS 兼容 OME-TIFF |
@@ -375,8 +375,8 @@ A headless MCP server (stdio JSON-RPC) is built in:
 | --- | --- |
 | read_tiff | shape, wavelength axis, pixel size, layers, warnings |
 | compute_mapping | any mapping (band / ROI / smoothing / denoise); optional PNG / npy output |
-| get_spectrum | pixel or ROI-mean spectrum (peak, centroid, total); optional CSV |
-| fit_spectrum | multi-peak Gaussian / Lorentzian fit |
+| get_spectrum | pixel or ROI-mean spectrum (peak, centroid, total); optional CSV or spectrum PNG (`output_png`, spectrum preset) |
+| fit_spectrum | multi-peak Gaussian / Lorentzian fit; optional fitted-spectrum PNG (`output_png`, fit curve + peak labels) |
 | fit_trend | Varshni / Arrhenius / Linear / Quadratic / Power |
 | denoise | SG / PCA denoise statistics |
 | export_ome_tiff | cropped ODEMIS-compatible OME-TIFF |

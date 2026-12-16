@@ -22,6 +22,8 @@ from core.mappings import FWHM_METHODS, MAPPING_MODES, compute_mapping
 from core.processing import (DENOISE_OPTIONS, apply_denoise, denoise_statistics,
                              hann_smooth)
 from core.reader import read_odemis_tiff
+from core.spectrum_labels import (PALETTE, PLATE_ALPHA, label_height_units,
+                                  peak_label_anchors)
 from core.trends import fit_by_kind
 from core.writer import write_cropped_tiff
 
@@ -137,6 +139,7 @@ def _stats(values):
 
 def _spectrum(data, denoise='off', smooth_window=1, row=None, col=None, roi=None):
     cube = _cube_for(data, denoise)
+    band = None
     if row is not None and col is not None:
         r, c = int(row), int(col)
         if not (1 <= r <= cube.shape[0] and 1 <= c <= cube.shape[1]):
@@ -145,11 +148,13 @@ def _spectrum(data, denoise='off', smooth_window=1, row=None, col=None, roi=None
     elif roi is not None:
         sub, _bounds = _roi_cube(cube, roi)
         y = sub.mean(axis=(0, 1), dtype=np.float64)
+        band = (sub.min(axis=(0, 1)).astype(np.float64),
+                sub.max(axis=(0, 1)).astype(np.float64))
     else:
         raise ValueError('give either row+col (pixel) or roi [r0,c0,r1,c1]')
     if smooth_window and int(smooth_window) > 1:
         y = hann_smooth(y, int(smooth_window))
-    return np.asarray(data.wavelengths, dtype=float), y
+    return np.asarray(data.wavelengths, dtype=float), y, band
 
 
 def _render_map_png(values, label, units, path, pixel_size_um, colormap, vmin, vmax):
@@ -227,6 +232,104 @@ def _render_map_png(values, label, units, path, pixel_size_um, colormap, vmin, v
     if pixel > 0:
         export_preset.draw_scale_bar(ax, bar_preset, cols * pixel)
     export_preset.save_figure(fig, str(path), preset)
+
+
+SPECTRUM_COLORS = {
+    'dark': {'accent': '#4c8dff', 'raw': '#8c98a6', 'fit': '#dce5ee', 'plate': '#0b1016'},
+    'light': {'accent': '#1a6ee0', 'raw': '#8c98a6', 'fit': '#4a5a6b', 'plate': '#ffffff'},
+}
+
+
+def _spectrum_bounds(xs, ys, band):
+    base = float(np.min(ys))
+    high = float(np.max(ys))
+    ceiling = None
+    if band is not None:
+        ceiling = np.asarray(band[1], dtype=float)
+        if ceiling.size:
+            high = max(high, float(np.max(ceiling)))
+    return base, high, max(high - base, 1.0), float(np.max(xs) - np.min(xs)), ceiling
+
+
+def _render_spectrum_png(xs, ys, path, title=None, label='Measured', band=None,
+                         fit=None, xlabel='Wavelength (nm)', ylabel='Intensity'):
+    import matplotlib
+    matplotlib.use('Agg')
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    preset = export_preset.load()
+    style = export_preset.spectrum_style(preset)
+    kind = 'dark' if style.get('background') == 'dark' else 'light'
+    colors = SPECTRUM_COLORS[kind]
+    xs = np.asarray(xs, dtype=float)
+    ys = np.asarray(ys, dtype=float)
+    valid = fit is not None and bool(getattr(fit, 'valid', False))
+    base, high, height, span, ceiling = _spectrum_bounds(xs, ys, band)
+
+    figure = Figure(figsize=(6.4, 4.2), dpi=style.get('dpi', 300))
+    FigureCanvasAgg(figure)
+    ax = figure.add_subplot(111)
+    if band is not None and style.get('band', True):
+        ax.fill_between(xs, np.asarray(band[0], dtype=float),
+                        np.asarray(band[1], dtype=float),
+                        color=colors['raw'], alpha=0.25, label='min-max band')
+    ax.plot(xs, ys, color=colors['accent'], linewidth=1.8, label=label)
+    ax.set_xlim(float(xs.min()), float(xs.max()))
+    ax.set_ylim(base, base + height * 1.14)
+    if valid:
+        ax.plot(xs, fit.fitted, '--', color=colors['fit'], linewidth=1.3,
+                label=f'fit ({len(fit.peaks)} peaks, R2 {fit.rsquare:.4f})')
+        size = max(4, int(style.get('font_size', 10)) - 3)
+        step = label_height_units(ax, size)
+        centres = sorted(fit.peaks, key=lambda p: p.centre)
+        anchors = peak_label_anchors(xs, ys, centres, fit.baseline, span, base,
+                                     height, ceiling=ceiling, step=step)
+        labels = [{'text': f'{peak.centre:.1f} nm\nFWHM {peak.fwhm:.1f}',
+                   'x': anchor[0], 'y': anchor[1],
+                   'color': PALETTE[index % len(PALETTE)]}
+                  for index, (peak, anchor) in enumerate(zip(centres, anchors))]
+        if labels:
+            top_needed = max(item['y'] for item in labels) + step * 1.6
+            low, top = ax.get_ylim()
+            if top_needed > top:
+                ax.set_ylim(low, top_needed)
+        for index, peak in enumerate(centres):
+            colour = labels[index]['color']
+            sigma = peak.fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+            if sigma > 0:
+                component = peak.amplitude * np.exp(
+                    -((xs - peak.centre) ** 2) / (2.0 * sigma ** 2)) + fit.baseline
+                ax.plot(xs, component, ':', color=colour, linewidth=1.0,
+                        label=f'P{index + 1} {peak.centre:.0f} nm')
+        for peak in centres:
+            ax.plot([peak.centre, peak.centre], [base, peak.amplitude + fit.baseline],
+                    ':', color=colors['raw'], linewidth=0.9)
+        plate = colors['plate'] if style.get('label_plate', True) else None
+        family = style.get('font_family') or None
+        weight = 'bold' if style.get('bold') else 'normal'
+        for item in labels:
+            box = None
+            if plate is not None:
+                box = dict(boxstyle='round,pad=0.2', facecolor=plate,
+                           edgecolor=item['color'], alpha=PLATE_ALPHA)
+            text = ax.annotate(item['text'], xy=(item['x'], item['y']),
+                               fontsize=size, color=item['color'], fontweight=weight,
+                               ha='center', va='bottom', bbox=box)
+            if family:
+                text.set_fontfamily(family)
+        if title is None:
+            title = f'{len(fit.peaks)} peaks, R2 = {fit.rsquare:.4f}'
+    elif fit is not None and title is None:
+        title = 'Fit failed'
+    ax.set_title(title or '')
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    handles, _legend_labels = ax.get_legend_handles_labels()
+    if len(handles) >= 2:
+        loc, anchor = export_preset.legend_anchor(style)
+        ax.legend(loc=loc, bbox_to_anchor=anchor, fontsize=7)
+    export_preset.save_spectrum_figure(figure, str(path), preset)
 
 
 TOOLS: dict = {}
@@ -349,7 +452,7 @@ def tool_compute_mapping(path, mode, band=None, ratio_bands=None, smooth_window=
 
 @tool('get_spectrum',
       'Return the spectrum at one pixel (row+col, 1-based) or the mean spectrum over an ROI. '
-      'Includes peak wavelength, centroid and total intensity; can write a CSV.',
+      'Includes peak wavelength, centroid and total intensity; can write a CSV or a spectrum PNG.',
       {'path': PATH_PROP,
        'row': {'type': 'integer', 'minimum': 1, 'description': '1-based row of the pixel.'},
        'col': {'type': 'integer', 'minimum': 1, 'description': '1-based column of the pixel.'},
@@ -358,16 +461,21 @@ def tool_compute_mapping(path, mode, band=None, ratio_bands=None, smooth_window=
        'smooth_window': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 1},
        'denoise': {'type': 'string', 'enum': DENOISE_MODES, 'default': 'off'},
        'output_csv': {'type': 'string'},
+       'output_png': {'type': 'string',
+                      'description': 'Optional path for a rendered spectrum PNG (spectrum export preset).'},
        },
       ['path'])
 def tool_get_spectrum(path, row=None, col=None, roi=None, band=None,
-                      smooth_window=1, denoise='off', output_csv=None):
+                      smooth_window=1, denoise='off', output_csv=None, output_png=None):
     data = _load(path)
-    xs, ys = _spectrum(data, denoise, smooth_window, row, col, roi)
+    xs, ys, band_curves = _spectrum(data, denoise, smooth_window, row, col, roi)
     mask = np.isfinite(xs) & np.isfinite(ys)
     if band is not None:
         mask &= (xs >= float(band[0])) & (xs <= float(band[1]))
     xs_out, ys_out = xs[mask], ys[mask]
+    band_out = None
+    if band_curves is not None:
+        band_out = (band_curves[0][mask], band_curves[1][mask])
     total = float(ys_out.sum())
     result = {
         'kind': 'pixel' if (row is not None and col is not None) else 'roi_mean',
@@ -388,12 +496,23 @@ def tool_get_spectrum(path, row=None, col=None, roi=None, band=None,
             for x, y in zip(xs_out, ys_out):
                 handle.write(f'{x:.4f},{y:.6f}\n')
         result['output_csv'] = str(out)
+    if output_png:
+        out = Path(output_png).expanduser()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        pixel = row is not None and col is not None
+        title = (f'Spectrum at pixel [{int(row)}, {int(col)}]' if pixel
+                 else 'ROI Average Spectrum')
+        _render_spectrum_png(xs_out, ys_out, out, title=title,
+                             label='Measured' if pixel else 'ROI mean',
+                             band=band_out,
+                             xlabel=getattr(data, 'axis_label', 'Wavelength (nm)'))
+        result['output_png'] = str(out)
     return result
 
 
 @tool('fit_spectrum',
       'Multi-peak Gaussian/Lorentzian fit of a pixel spectrum or an ROI mean spectrum. Returns peaks '
-      '(centre, FWHM, amplitude, R2) and overall R2.',
+      '(centre, FWHM, amplitude, R2) and overall R2; can write a fitted-spectrum PNG.',
       {'path': PATH_PROP,
        'row': {'type': 'integer', 'minimum': 1},
        'col': {'type': 'integer', 'minimum': 1},
@@ -403,26 +522,41 @@ def tool_get_spectrum(path, row=None, col=None, roi=None, band=None,
        'max_peaks': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 4},
        'smooth_window': {'type': 'integer', 'minimum': 1, 'maximum': 25, 'default': 1},
        'denoise': {'type': 'string', 'enum': DENOISE_MODES, 'default': 'off'},
+       'output_png': {'type': 'string',
+                      'description': 'Optional path for a rendered spectrum PNG with the fit and peak labels.'},
        },
       ['path'])
 def tool_fit_spectrum(path, row=None, col=None, roi=None, band=None, model='gaussian',
-                      max_peaks=4, smooth_window=1, denoise='off'):
+                      max_peaks=4, smooth_window=1, denoise='off', output_png=None):
     data = _load(path)
-    xs, ys = _spectrum(data, denoise, smooth_window, row, col, roi)
+    xs, ys, band_curves = _spectrum(data, denoise, smooth_window, row, col, roi)
+    band_out = band_curves
     if band is not None:
         mask = (xs >= float(band[0])) & (xs <= float(band[1]))
         xs, ys = xs[mask], ys[mask]
+        if band_curves is not None:
+            band_out = (band_curves[0][mask], band_curves[1][mask])
     fit = fit_multi_peak(xs, ys, model, int(max_peaks))
     peaks = [{'centre_nm': float(p.centre), 'fwhm_nm': float(p.fwhm),
               'amplitude': float(p.amplitude), 'rsquare': float(p.rsquare)}
              for p in fit.peaks]
-    return {
+    result = {
         'model': model,
         'valid': bool(fit.valid),
         'rsquare': float(fit.rsquare) if math.isfinite(float(fit.rsquare)) else None,
         'baseline': float(fit.baseline),
         'peaks': peaks,
     }
+    if output_png:
+        out = Path(output_png).expanduser()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        pixel = row is not None and col is not None
+        _render_spectrum_png(xs, ys, out, title=None,
+                             label='Measured' if pixel else 'ROI mean',
+                             band=band_out, fit=fit,
+                             xlabel=getattr(data, 'axis_label', 'Wavelength (nm)'))
+        result['output_png'] = str(out)
+    return result
 
 
 @tool('fit_trend',

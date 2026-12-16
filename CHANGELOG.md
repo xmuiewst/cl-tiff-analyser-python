@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.22.0] - 2026-12-17
+**中文** · **English**
+
+### Added / 新增
+
+- **MCP spectrum figures**: `get_spectrum` and `fit_spectrum` accept `output_png` and write a
+  spectrum figure rendered with the spectrum export preset (background, font, dpi, grid,
+  legend, peak labels / plate). `fit_spectrum` adds the fit curve, component curves and the
+  per-peak labels; ROI-mode figures also draw the min-max band; titles match the GUI
+  (`Spectrum at pixel [r, c]` / `ROI Average Spectrum` / `n peaks, R2 = ...`).
+  / **MCP 可导出光谱图**：`get_spectrum` 与 `fit_spectrum` 新增 `output_png` 参数，按光谱导出预设
+  （背景、字体、dpi、网格、图例、峰值标签/衬底）写出光谱 PNG。`fit_spectrum` 的图带拟合曲线、各分量
+  曲线与逐峰标签；ROI 模式的图还画 min-max 带；标题与 GUI 一致（`Spectrum at pixel [r, c]` /
+  `ROI Average Spectrum` / `n peaks, R2 = ...`）。peak-label 的纯计算函数挪到 `core/spectrum_labels.py`
+  （`ui/peak_labels.py` 继续 re-export），MCP 渲染仍不依赖 Qt。
+
 ## [5.21.0] - 2026-12-17
 **中文** · **English**
 
