@@ -60,6 +60,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **FWHM dropdown next to the R2 button**: the Half-max/Gaussian/Lorentzian selector no
   longer takes a full row - it sits in the empty grid cell beside R2.
   / **FWHM 下拉挪到 R2 旁边**：Half-max / Gaussian / Lorentzian 选择不再独占一整行，放在 R2 右边的空格里。
+- **Colour axis merged into Visualization Options**: the separate Colour axis group is gone;
+  the label + combo now sit inside Visualization Options (after the wavelength band).
+  / **色轴并入 Visualization Options**：单独的 Colour axis 分组取消，标签和下拉框放到 Visualization
+  Options 里（波长波段滑条之后）。
+- **Light theme: spectrum backgrounds fixed**: switching to the light theme at runtime left the
+  spectrum axes background dark (only the figure face was recoloured). `PlotCanvas.redraw` now
+  recolours the axes too, and the spectrum panels re-render so line and text colours follow the
+  theme.
+  / **浅色主题：光谱背景修复**：运行时切到浅色主题后，光谱坐标区背景仍是深色（原来只改了 figure
+  底色）。现在 `PlotCanvas.redraw` 同时重设坐标区底色，光谱面板重新渲染让线条与文字颜色跟随主题。
 
 ## [5.20.0] - 2026-12-17
 **中文** · **English**

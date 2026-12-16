@@ -32,9 +32,9 @@
 
 ![界面预览](docs/screenshot.png)
 
-*顶部是 File / View / Image Preset / Help / MCP For AI 五个菜单和快捷栏（快捷栏带 Colour axis 下拉、Export 下拉和当前文件信息）；主图显示 Peak Wavelength（可见光真彩），带黄色 ROI 框和两条已量好的标尺（709.4 nm、300.0 nm）；右侧依次是显示选项、颜色轴、映射、测量、分析五组控制（Smoothing / Denoise 在 Analysis 组里）*
+*顶部是 File / View / Image Preset / Help / MCP For AI 五个菜单和快捷栏（快捷栏带 Colour axis 下拉、Export 下拉和当前文件信息）；主图显示 Peak Wavelength（可见光真彩），带黄色 ROI 框和两条已量好的标尺（709.4 nm、300.0 nm）；右侧依次是显示选项（含 Colour axis 色轴）、映射、测量、分析四组控制（Smoothing / Denoise 在 Analysis 组里，FWHM 算法下拉在 R2 右侧）*
 
-*English: the File / View / Image Preset / Help / MCP For AI menus and the toolbar (which also carries the Colour axis dropdown, the Export dropdown and the current file info); the main map shows Peak Wavelength with an ROI box and two rulers (709.4 nm, 300.0 nm); the right column holds display, colour axis, mapping, measurement and analysis (Smoothing / Denoise sit in the Analysis group).*
+*English: the File / View / Image Preset / Help / MCP For AI menus and the toolbar (which also carries the Colour axis dropdown, the Export dropdown and the current file info); the main map shows Peak Wavelength with an ROI box and two rulers (709.4 nm, 300.0 nm); the right column holds display (including the Colour axis), mapping, measurement and analysis (Smoothing / Denoise sit in the Analysis group, the FWHM selector sits beside R2).*
 
 [中文文档](#中文文档) · [English](#english)
 
@@ -465,7 +465,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 **快捷栏**除四个工具按钮外还带：`Colour axis`（与右侧 Colour axis 同步，作用于当前选中的地图）、`Export ▾`（Image (PNG)... / Data (CSV)... / OME-TIFF...，与 File → Export selected area 相同）、以及右侧的当前文件信息。
 
-**右侧栏**：Visualization Options（Display Mode、显示范围、Wavelength band、Select ROI）；Colour axis；Mapping；Measurement；Analysis（**Smoothing、Denoise** 以及 ROI average / trend / report 等分析项与 Export 按钮）。
+**右侧栏**：Visualization Options（Display Mode、显示范围、Wavelength band、**Colour axis 色轴**、Select ROI/状态）；Mapping（7 个映射按钮 + **FWHM 算法下拉**在 R2 右侧的空格）；Measurement；Analysis（**Smoothing、Denoise** 以及分析下拉/Open/Export 和当前像素指标）。
 
 **导出作用于「当前选中的面板」**。单击主图、ROI 图、主光谱或 ROI 光谱中的任意一个，它的边框会高亮，状态栏显示 `Selected: ...`，之后 File → Export selected area 就是导出这一块：
 
@@ -985,7 +985,7 @@ Menus:
 
 Besides the four tool buttons the **toolbar** carries: `Colour axis` (mirrors the right-hand Colour axis box, acts on the selected map), `Export ▾` (Image (PNG)... / Data (CSV)... / OME-TIFF..., same as File → Export selected area) and the current file info on the right.
 
-**Right column**: Visualization Options (Display Mode, display ranges, Wavelength band, Select ROI); Colour axis; Mapping; Measurement; Analysis (**Smoothing and Denoise** live here together with the analysis items and the Export button).
+**Right column**: Visualization Options (Display Mode, display ranges, Wavelength band, **Colour axis**, Select ROI/status); Mapping (7 mapping buttons + the **FWHM selector** in the grid cell beside R2); Measurement; Analysis (**Smoothing and Denoise** live here together with the analysis items and the Export button).
 
 **Export acts on the selected panel.** Click the main map, the ROI map, the main spectrum or the ROI spectrum; its border highlights, the status bar reads `Selected: ...`, and File → Export selected area writes that one:
 

@@ -740,7 +740,10 @@ class PlotCanvas(FigureCanvasQTAgg):
         return self._figure.add_subplot(111)
     def redraw(self, keep_background: bool = False) -> None:
         if not keep_background:
-            self._figure.set_facecolor(plot_background())
+            background = plot_background()
+            self._figure.set_facecolor(background)
+            for axes in self._figure.axes:
+                axes.set_facecolor(background)
         self._figure.tight_layout()
         self.draw_idle()
 

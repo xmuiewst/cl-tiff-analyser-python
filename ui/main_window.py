@@ -331,13 +331,13 @@ class MainWindow(QMainWindow):
         file_row.setSpacing(10)
         self.file_name_label = QLabel('No file loaded')
         self.file_name_label.setObjectName('sectionTitle')
-        self.file_name_label.setFixedWidth(220)
+        self.file_name_label.setFixedWidth(200)
         self.file_name_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse)
         file_row.addWidget(self.file_name_label)
         self.file_detail_label = QLabel('')
         self.file_detail_label.setObjectName('statusHint')
-        self.file_detail_label.setFixedWidth(360)
+        self.file_detail_label.setFixedWidth(330)
         self.file_detail_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse)
         file_row.addWidget(self.file_detail_label)
@@ -536,7 +536,10 @@ class MainWindow(QMainWindow):
         for panel in (self.total_map, self.roi_map):
             panel.view.update()
         for panel in (self.total_spectrum, self.roi_spectrum):
-            panel.canvas.redraw()
+            if getattr(panel, '_wavelengths', None) is not None:
+                panel._render()
+            else:
+                panel.canvas.redraw()
         if self.data is not None:
             self._refresh_all()
 
@@ -609,6 +612,13 @@ class MainWindow(QMainWindow):
         self.wl_slider.setValues(200, 800)
         self.wl_slider.valuesChanged.connect(self._on_band_slider)
         display_layout.addWidget(self.wl_slider)
+        self.colormap_label = QLabel('Colour axis - Total map')
+        self.colormap_label.setObjectName('statusHint')
+        display_layout.addWidget(self.colormap_label)
+        self.colormap_combo = QComboBox()
+        colormap_combo_entries(self.colormap_combo, COLORMAP_OPTIONS)
+        self.colormap_combo.activated.connect(self._on_colormap_chosen)
+        display_layout.addWidget(self.colormap_combo)
         self.roi_button = QPushButton('Select ROI')
         self.roi_button.setObjectName('primaryButton')
         display_layout.addWidget(self.roi_button)
@@ -616,17 +626,6 @@ class MainWindow(QMainWindow):
         display_layout.addWidget(self.roi_status)
         display_layout.addStretch(1)
         column.addWidget(display_box)
-        colormap_box = QGroupBox('Colour axis')
-        colormap_layout = QVBoxLayout(colormap_box)
-        colormap_layout.setSpacing(6)
-        self.colormap_label = QLabel('Colour axis - Total map')
-        self.colormap_label.setObjectName('statusHint')
-        colormap_layout.addWidget(self.colormap_label)
-        self.colormap_combo = QComboBox()
-        colormap_combo_entries(self.colormap_combo, COLORMAP_OPTIONS)
-        self.colormap_combo.activated.connect(self._on_colormap_chosen)
-        colormap_layout.addWidget(self.colormap_combo)
-        column.addWidget(colormap_box)
         mapping_box = QGroupBox('Mapping')
         mapping_layout = QVBoxLayout(mapping_box)
         mapping_layout.setSpacing(6)
@@ -854,12 +853,12 @@ class MainWindow(QMainWindow):
         else:
             axis_text = f'channels 0-{bands - 1}'
         elided_name = self.file_name_label.fontMetrics().elidedText(
-            name, Qt.TextElideMode.ElideMiddle, 214)
+            name, Qt.TextElideMode.ElideMiddle, 194)
         self.file_name_label.setText(elided_name)
         self.file_name_label.setToolTip(f'{name}\n{folder}')
         detail_text = f'{rows} x {cols}, {bands} bands | {axis_text} | {pixel_text}'
         elided_detail = self.file_detail_label.fontMetrics().elidedText(
-            detail_text, Qt.TextElideMode.ElideRight, 354)
+            detail_text, Qt.TextElideMode.ElideRight, 324)
         self.file_detail_label.setText(elided_detail)
         self.file_detail_label.setToolTip(detail_text)
         self.setWindowTitle(f'CL TIFF Analyser - {name}')
