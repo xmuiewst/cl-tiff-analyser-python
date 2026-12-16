@@ -282,8 +282,11 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | Bold text | 加粗开关 |
 | Resolution | 72–1200 dpi |
 | Grid lines | 网格开关（画在图像之上，预览与导出一致）|
+| Legend frame and background | 线扫结果图里 `peak / centroid` 图例的边框与底框开关；关掉就是裸文字 |
 | Scale bar | 比例尺开关，及下列五项；`Plate behind the bar label` 给标签垫半透明衬底 |
 | Measurement rulers | 把测量标尺画进导出图，及下列三项；`Plate behind ruler labels` 同理 |
+
+**线扫结果图的图例**跟着地图预设走：字体用 `Font`，字号是 `Font size − 2 pt`，`Bold text` 决定加粗，`Legend frame and background` 决定有没有边框/底框（和光谱页签里的图例开关效果一致）。
 
 **标尺**需要先在界面上量好，导出时按预设的样式重画：
 
@@ -736,8 +739,11 @@ The maps on screen draw the scale bar too: length, position, colour, font size a
 | Bold text | on or off |
 | Resolution | 72–1200 dpi |
 | Grid lines | on or off (drawn above the image; identical in preview and export) |
+| Legend frame and background | frame/box of the `peak / centroid` legend on line-scan figures; off draws bare text |
 | Scale bar | on, plus the five settings below; `Plate behind the bar label` puts a translucent plate behind the label |
 | Measurement rulers | draw the rulers onto the export, plus the three settings below; `Plate behind ruler labels` likewise |
+
+**Legends on line-scan figures** follow the map preset: `Font` for the family, `Font size − 2 pt` for the size, `Bold text` for weight, and `Legend frame and background` for the border/box (same behaviour as the legend switches in the Spectrum tab).
 
 **Rulers** are measured in the window first, then redrawn at export time in the preset style:
 

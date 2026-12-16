@@ -320,6 +320,11 @@ class ExportPresetDialog(QDialog):
         self.grid_check = QCheckBox('Grid lines')
         form.addRow('', self.grid_check)
 
+        self.legend_frame_check = QCheckBox('Legend frame and background')
+        self.legend_frame_check.setToolTip(
+            'Applies to legends on line-scan figures: off draws the legend as bare text - no border, no box.')
+        form.addRow('', self.legend_frame_check)
+
         self.scale_check = QCheckBox('Scale bar')
         form.addRow('', self.scale_check)
 
@@ -448,6 +453,7 @@ class ExportPresetDialog(QDialog):
         self.transparent_check.toggled.connect(self._refresh_preview)
         self.bold_check.toggled.connect(self._refresh_preview)
         self.grid_check.toggled.connect(self._refresh_preview)
+        self.legend_frame_check.toggled.connect(self._refresh_preview)
         self.size_spin.valueChanged.connect(self._refresh_preview)
         self.dpi_spin.valueChanged.connect(self._refresh_preview)
         self.scale_check.toggled.connect(self._refresh_preview)
@@ -473,6 +479,7 @@ class ExportPresetDialog(QDialog):
         self.bold_check.setChecked(bool(preset.get('bold')))
         self.dpi_spin.setValue(int(preset.get('dpi', 300)))
         self.grid_check.setChecked(bool(preset.get('grid', True)))
+        self.legend_frame_check.setChecked(bool(preset.get('legend_frame', True)))
         bar = preset.get('scale_bar') or {}
         self.scale_check.setChecked(bool(bar.get('enabled')))
         self.scale_backdrop_check.setChecked(bool(bar.get('backdrop', True)))
@@ -587,6 +594,7 @@ class ExportPresetDialog(QDialog):
             'bold': self.bold_check.isChecked(),
             'dpi': self.dpi_spin.value(),
             'grid': self.grid_check.isChecked(),
+            'legend_frame': self.legend_frame_check.isChecked(),
             'scale_bar': {
                 'enabled': self.scale_check.isChecked(),
                 'length_nm': float(self.scale_length_spin.value()),

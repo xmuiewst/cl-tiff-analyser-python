@@ -200,12 +200,31 @@ class LineScanDialog(QDialog):
         self._cmap_combo.currentIndexChanged.connect(self._redraw_waterfall)
         self._redraw_waterfall()
         self._canvases = [trace_canvas, peak_canvas, water_canvas]
+        self._style_legends()
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         save = QPushButton('Save figure...')
         save.clicked.connect(self._save)
         buttons.addButton(save, QDialogButtonBox.ButtonRole.ActionRole)
         layout.addWidget(buttons)
+
+    def _style_legends(self) -> None:
+        from .theme import plot_background, plot_foreground
+        preset = export_preset.load()
+        foreground = plot_foreground()
+        face = plot_background()
+        changed = False
+        for canvas in self._canvases:
+            touched = False
+            for axes in canvas.figure.axes:
+                legend = axes.get_legend()
+                if legend is not None:
+                    export_preset.style_map_legend(legend, preset, foreground, face)
+                    touched = True
+            if touched:
+                canvas.redraw()
+                changed = True
+        return changed
 
     def _redraw_waterfall(self) -> None:
         axes = self._water_axes

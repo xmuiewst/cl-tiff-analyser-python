@@ -34,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   终点，方向一目了然），松开即弹出结果窗口；ROI 图上拖动自动换算全图坐标。光谱瀑布图新增
   `Waterfall X axis` 选择（Distance 或 Wavelength，另一项自动变 Y 轴）和 `Colour axis` 色图
   选择；`Save figure...` 仍受地图 Image Preset 控制。
+- **Line-scan legends follow the map preset**: the `peak / centroid` legend now uses the
+  preset's font family, size (`Font size − 2 pt`) and bold, and a new `Legend frame and
+  background` checkbox in the Map image tab turns the frame on or off (off = bare text).
+  The legend is drawn that way in the dialog as well as in the exported PNG.
+  / **线扫图例跟随地图预设**：`peak / centroid` 图例改用预设的字体、字号（`Font size − 2 pt`）和
+  加粗；Map image 页签新增 `Legend frame and background` 复选框控制边框/底框（关掉 = 裸文字）。
+  对话框里看到的和导出的 PNG 一致。
 
 ## [5.20.0] - 2026-12-17
 **中文** · **English**

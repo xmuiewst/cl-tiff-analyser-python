@@ -59,6 +59,7 @@ DEFAULTS = {
     'dpi': 300,
     'grid': True,
     'transparent': False,
+    'legend_frame': True,
     'scale_bar': dict(SCALE_BAR_DEFAULTS),
     'ruler': dict(RULER_DEFAULTS),
     'spectrum': dict(SPECTRUM_DEFAULTS),
@@ -234,6 +235,7 @@ def _merge_preset(raw: dict) -> dict:
     merged['bold'] = bool(merged['bold'])
     merged['grid'] = bool(merged['grid'])
     merged['transparent'] = bool(merged['transparent'])
+    merged['legend_frame'] = bool(merged.get('legend_frame', True))
     merged['font_family'] = str(merged.get('font_family') or '')
     return merged
 
@@ -383,6 +385,7 @@ def apply_to_figure(figure, preset: dict | None = None) -> str:
         else:
             axes.grid(False)
         axes.set_axisbelow(True)
+        style_map_legend(axes.get_legend(), preset, foreground, face)
     return face
 
 
@@ -551,6 +554,30 @@ def _spectrum_plate(style: dict) -> str:
         return '#ffffff'
     return '#0b1016'
 
+
+def style_map_legend(legend, preset: dict, foreground: str, face: str) -> None:
+    """Restyle a map-figure legend from the map preset (font, size, weight, frame)."""
+    if legend is None:
+        return
+    family = preset.get('font_family') or None
+    weight = 'bold' if preset.get('bold') else 'normal'
+    try:
+        size = max(4, int(preset.get('font_size', 10)) - 2)
+    except (TypeError, ValueError):
+        size = 8
+    for text in legend.get_texts():
+        text.set_color(foreground)
+        text.set_fontsize(size)
+        text.set_fontweight(weight)
+        if family:
+            text.set_fontfamily(family)
+    framed = bool(preset.get('legend_frame', True))
+    legend.set_frame_on(framed)
+    if framed:
+        frame = legend.get_frame()
+        if frame is not None:
+            frame.set_edgecolor(foreground)
+            frame.set_facecolor('none' if face == 'none' else face)
 
 def style_legend(legend, style: dict, foreground: str, face: str) -> None:
     """Restyle a legend's text and frame; legend_frame=False drops border and background."""
