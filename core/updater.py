@@ -17,6 +17,8 @@ RELEASES_API = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
 RELEASES_PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
 ASSET_NAME = 'cl_tiff_analyser_setup.exe'
 LEGACY_ASSET_NAMES = ('odemis_tiff_analyser_setup.exe',)
+NOTES_ASSET = 'RELEASE_NOTES.md'
+NOTES_LIMIT = 6000
 USER_AGENT = 'CL-Analyser'
 
 SNOOZE_OPTIONS = (('day', 1, 'one day'), ('week', 7, 'one week'), ('month', 30, 'one month'))
@@ -79,6 +81,21 @@ def latest_release(timeout: float = 8.0) -> dict | None:
                                 context=_ssl_context()) as response:
         return json.load(response)
 
+
+def release_notes(tag: str, timeout: float = 8.0) -> str:
+    """Fetch the notes asset attached to a release - no GitHub API quota."""
+    if not tag:
+        return ''
+    url = (f'https://github.com/{REPOSITORY}/releases/download/'
+           f'{tag}/{NOTES_ASSET}')
+    request = urllib.request.Request(
+        url, headers={'User-Agent': USER_AGENT, 'Accept': '*/*'})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout,
+                                    context=_ssl_context()) as response:
+            return response.read().decode('utf-8', 'replace')
+    except Exception:
+        return ''
 
 def find_asset(release: dict) -> str | None:
     """Prefer the known installer name, then fall back to any exe or zip."""
@@ -164,8 +181,10 @@ def check(current: str, timeout: float = 8.0) -> dict | None:
         except Exception:
             release = None
     if release:
-        notes = (release.get('body') or '')[:1500]
+        notes = (release.get('body') or '')[:NOTES_LIMIT]
         published = release.get('published_at') or ''
+    if not notes:
+        notes = release_notes(tag)[:NOTES_LIMIT]
 
     return {
         'tag': tag,

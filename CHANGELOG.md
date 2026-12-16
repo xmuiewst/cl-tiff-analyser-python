@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.20.0] - 2026-12-17
+**中文** · **English**
+
+### Fixed / 修复
+
+- **Update dialog showed 'No release notes provided.'** when the unauthenticated
+  GitHub API call was rate-limited (HTTP 403): the version came from the release
+  redirect, but the notes came only from the API, so they were empty. The updater now
+  falls back to a `RELEASE_NOTES.md` asset published with every release (no API quota)
+  and shows up to 6000 characters instead of 1500. v5.19's release has the asset added
+  retroactively.
+  / **更新弹窗显示「No release notes provided.」**：未认证的 GitHub API 被限流（HTTP 403）时，
+  版本号来自 release 重定向（可用），但更新说明只从 API 取，所以是空的。现在 updater 在 API 取不到
+  时回退到每个 release 附带的 `RELEASE_NOTES.md` 资产（不占 API 配额），并放宽到最多 6000 字符
+  （原 1500）。v5.19 的 release 已补上该资产。
+
 ## [5.19.0] - 2026-12-15
 **中文** · **English**
 

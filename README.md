@@ -497,6 +497,8 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 卸载程序随安装一起更新，不会在安装目录留下旧东西。想手动查一次用 `Help → Check for updates`。
 
+弹窗里的说明文字来自 release 的正文；如果 GitHub API 被限流（403），会回退到该 release 附带的 `RELEASE_NOTES.md` 资产，最多显示 6000 字符。
+
 ### 11. 特殊数据
 
 **角分辨（AR）**：页名为 `Angle-resolved` 的文件自动识别。这类文件**没有波长标定**（`Spectrograph/@wavelength` 为 `0.0`），软件用**通道序号**（1…N）作轴并明确标注，绝不编造 400–800 nm。峰值图改名 **Peak Channel**，用非波长色图。
@@ -970,6 +972,8 @@ The app checks for a new release a few seconds after launch and offers to instal
 | **Later** | closes the prompt; tick `Do not remind me for` and pick a week or a month to stay quiet |
 
 The uninstaller is refreshed as part of the install, so nothing old is left behind. `Help → Check for updates` runs the check again on demand.
+
+The notes shown in the dialog come from the release body; when the GitHub API is rate-limited (403) the updater falls back to the `RELEASE_NOTES.md` asset attached to that release and shows up to 6000 characters.
 
 ### Special data
 
