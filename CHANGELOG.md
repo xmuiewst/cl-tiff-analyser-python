@@ -41,6 +41,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   / **线扫图例跟随地图预设**：`peak / centroid` 图例改用预设的字体、字号（`Font size − 2 pt`）和
   加粗；Map image 页签新增 `Legend frame and background` 复选框控制边框/底框（关掉 = 裸文字）。
   对话框里看到的和导出的 PNG 一致。
+- **Top-level `MCP For AI` menu** (after Help): `What is MCP for AI?` explains the headless
+  MCP server and shows the client configuration with a Copy button; `Copy MCP client
+  configuration` puts the JSON snippet on the clipboard.
+  / **顶部新增 `MCP For AI` 菜单**（在 Help 后面）：`What is MCP for AI?` 说明无界面 MCP 服务器并给出
+  客户端配置（可一键复制）；`Copy MCP client configuration` 直接把配置 JSON 放进剪贴板。
+- **Toolbar shortcuts**: a `Colour axis` dropdown (kept in sync with the right-hand one) and
+  an `Export` dropdown (Image PNG / Data CSV / OME-TIFF, same as File → Export selected area).
+  / **快捷栏快捷**：`Colour axis` 色轴下拉（与右侧同步）和 `Export ▾` 导出下拉（Image PNG / Data CSV /
+  OME-TIFF，等同 File → Export selected area）。
+- **File info moved to the toolbar**: the right-column File info box is gone; the toolbar now
+  shows the file name (elided, tooltip has name + folder) and a one-line summary
+  (size, wavelength range, pixel size).
+  / **文件信息挪到快捷栏**：右侧栏的 File info 框取消，快捷栏右侧显示文件名（过长中间省略，悬停看全名与
+  目录）与单行概要（尺寸、波段、像素尺寸）。
+- **Smoothing and Denoise moved into the Analysis group** (from Visualization Options).
+  / **Smoothing 与 Denoise 移入 Analysis 分组**（原在 Visualization Options 里）。
+- **FWHM dropdown next to the R2 button**: the Half-max/Gaussian/Lorentzian selector no
+  longer takes a full row - it sits in the empty grid cell beside R2.
+  / **FWHM 下拉挪到 R2 旁边**：Half-max / Gaussian / Lorentzian 选择不再独占一整行，放在 R2 右边的空格里。
 
 ## [5.20.0] - 2026-12-17
 **中文** · **English**

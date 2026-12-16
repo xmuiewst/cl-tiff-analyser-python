@@ -4,9 +4,10 @@ import numpy as np
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout,
-                             QGroupBox, QHBoxLayout, QLabel, QMainWindow,
+                             QGroupBox, QHBoxLayout, QLabel, QMainWindow, QMenu,
                              QMessageBox, QProgressDialog, QPushButton,
-                             QScrollArea, QSplitter, QToolBar, QVBoxLayout, QWidget)
+                             QScrollArea, QSplitter, QToolBar, QToolButton,
+                             QVBoxLayout, QWidget)
 from core.colormaps import COLORMAP_OPTIONS, visible_rgb
 from core.fitting import fit_multi_peak
 from core.geometry import clamp_bounds, crop_cube, line_scan_profile
@@ -101,6 +102,44 @@ class MainWindow(QMainWindow):
             'Click a panel first so Export knows what to act on.\n'
             'Click a spectrum plot to toggle the peak fit.')
 
+
+    def _mcp_launch(self) -> tuple:
+        import sys as _sys
+        from pathlib import Path as _Path
+        if getattr(_sys, 'frozen', False):
+            return _sys.executable, ['--mcp']
+        root = _Path(__file__).resolve().parent.parent
+        return _sys.executable, [str(root / 'mcp_server.py')]
+
+    def _mcp_config_text(self) -> str:
+        import json as _json
+        command, args = self._mcp_launch()
+        return _json.dumps({'mcpServers': {'cl-tiff-analyser': {
+            'command': command, 'args': args}}}, indent=2, ensure_ascii=False)
+
+    def _copy_mcp_config(self) -> None:
+        QApplication.clipboard().setText(self._mcp_config_text())
+        self._status('MCP client configuration copied to the clipboard.')
+
+    def _show_mcp_info(self) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle('MCP For AI')
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setText(
+            'CL TIFF Analyser ships a headless MCP server (Model Context Protocol,\n'
+            'JSON-RPC over stdio) so an AI agent can read TIFFs, compute mappings,\n'
+            'take spectra, fit peaks and export figures without opening the window.\n\n'
+            'Point your MCP client (Claude Desktop, Cursor, DSH, ...) at the launch\n'
+            'command below - the installed build needs no Python.\n\n'
+            'Tools: read_tiff, compute_mapping, get_spectrum, fit_spectrum,\n'
+            'fit_trend, denoise, export_ome_tiff, get_preset.')
+        box.setInformativeText(self._mcp_config_text())
+        copy_button = box.addButton('Copy configuration', QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.exec()
+        if box.clickedButton() is copy_button:
+            QApplication.clipboard().setText(self._mcp_config_text())
+            self._status('MCP client configuration copied to the clipboard.')
     def _show_about(self) -> None:
         version = QApplication.applicationVersion()
         QMessageBox.about(
@@ -264,6 +303,45 @@ class MainWindow(QMainWindow):
             action.setToolTip(tip)
             action.triggered.connect(slot)
             bar.addAction(action)
+        bar.addSeparator()
+        colour_label = QLabel('Colour axis')
+        colour_label.setObjectName('statusHint')
+        bar.addWidget(colour_label)
+        self.toolbar_colormap_combo = QComboBox()
+        colormap_combo_entries(self.toolbar_colormap_combo, COLORMAP_OPTIONS)
+        self.toolbar_colormap_combo.setToolTip(
+            'Colour axis for the selected map - same as the Colour axis box')
+        self.toolbar_colormap_combo.activated.connect(self._on_toolbar_colormap_chosen)
+        bar.addWidget(self.toolbar_colormap_combo)
+        bar.addSeparator()
+        export_button = QToolButton()
+        export_button.setText('Export')
+        export_button.setToolTip('Export the selected area: image PNG, data CSV, OME-TIFF')
+        export_menu = QMenu(export_button)
+        for action in (self.export_image_action, self.export_data_action,
+                       self.export_ome_action):
+            export_menu.addAction(action)
+        export_button.setMenu(export_menu)
+        export_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        bar.addWidget(export_button)
+        bar.addSeparator()
+        file_host = QWidget()
+        file_row = QHBoxLayout(file_host)
+        file_row.setContentsMargins(6, 0, 6, 0)
+        file_row.setSpacing(10)
+        self.file_name_label = QLabel('No file loaded')
+        self.file_name_label.setObjectName('sectionTitle')
+        self.file_name_label.setFixedWidth(220)
+        self.file_name_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        file_row.addWidget(self.file_name_label)
+        self.file_detail_label = QLabel('')
+        self.file_detail_label.setObjectName('statusHint')
+        self.file_detail_label.setFixedWidth(360)
+        self.file_detail_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        file_row.addWidget(self.file_detail_label)
+        bar.addWidget(file_host)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
         self.toolbar = bar
 
@@ -293,14 +371,13 @@ class MainWindow(QMainWindow):
         self.export_data_action.setText('Data...' if is_map else 'Data (CSV)...')
         self.export_ome_action.setEnabled(is_map)
         self.colormap_combo.setEnabled(is_map)
+        self.toolbar_colormap_combo.setEnabled(is_map)
         self.colormap_label.setText(
             f'Colour axis - {self._area_label(name)}' if is_map
             else 'Colour axis - maps only')
         if is_map:
             key = self.total_colormap if name == 'total_map' else self.roi_colormap
-            index = self.colormap_combo.findData(key)
-            if index >= 0:
-                self.colormap_combo.setCurrentIndex(index)
+            self._sync_colour_combos(key)
         self._sync_mapping_controls()
         self._status(f'Selected: {self._area_label(name)}')
 
@@ -346,6 +423,26 @@ class MainWindow(QMainWindow):
         key = self.colormap_combo.currentData()
         which = 'total' if self.selected_area == 'total_map' else 'roi'
         self._set_colormap(which, key)
+
+    def _on_toolbar_colormap_chosen(self, _index: int) -> None:
+        key = self.toolbar_colormap_combo.currentData()
+        index = self.colormap_combo.findData(key)
+        if index >= 0:
+            self.colormap_combo.blockSignals(True)
+            self.colormap_combo.setCurrentIndex(index)
+            self.colormap_combo.blockSignals(False)
+        self._on_colormap_chosen(index)
+
+    def _sync_colour_combos(self, key: str) -> None:
+        for combo in (getattr(self, 'colormap_combo', None),
+                      getattr(self, 'toolbar_colormap_combo', None)):
+            if combo is None:
+                continue
+            index = combo.findData(key)
+            if index >= 0:
+                combo.blockSignals(True)
+                combo.setCurrentIndex(index)
+                combo.blockSignals(False)
 
     def _build_menu(self) -> None:
         bar = self.menuBar()
@@ -419,6 +516,14 @@ class MainWindow(QMainWindow):
         about.triggered.connect(self._show_about)
         help_menu.addAction(about)
 
+        mcp_menu = bar.addMenu('&MCP For AI')
+        mcp_info = QAction('What is MCP for AI?', self)
+        mcp_info.triggered.connect(self._show_mcp_info)
+        mcp_menu.addAction(mcp_info)
+        mcp_copy = QAction('Copy MCP client configuration', self)
+        mcp_copy.triggered.connect(self._copy_mcp_config)
+        mcp_menu.addAction(mcp_copy)
+
     def _apply_theme(self, name: str) -> None:
         theme.set_theme(name)
         app = QApplication.instance()
@@ -470,26 +575,6 @@ class MainWindow(QMainWindow):
         column = QVBoxLayout(host)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(10)
-        file_box = QGroupBox('File info')
-        file_layout = QVBoxLayout(file_box)
-        file_layout.setSpacing(4)
-        self.file_name_label = QLabel('No file loaded')
-        self.file_name_label.setObjectName('sectionTitle')
-        self.file_name_label.setWordWrap(True)
-        self.file_name_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse)
-        file_layout.addWidget(self.file_name_label)
-        self.file_path_label = QLabel('')
-        self.file_path_label.setObjectName('statusHint')
-        self.file_path_label.setWordWrap(True)
-        self.file_path_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse)
-        file_layout.addWidget(self.file_path_label)
-        self.file_detail_label = QLabel('')
-        self.file_detail_label.setObjectName('statusHint')
-        self.file_detail_label.setWordWrap(True)
-        file_layout.addWidget(self.file_detail_label)
-        column.addWidget(file_box)
         display_box = QGroupBox('Visualization Options')
         display_layout = QVBoxLayout(display_box)
         display_layout.setSpacing(6)
@@ -516,16 +601,6 @@ class MainWindow(QMainWindow):
         self.roi_range_slider.setVisible(False)
         self.roi_range_slider.valuesChanged.connect(self._on_roi_range_changed)
         display_layout.addWidget(self.roi_range_slider)
-        display_layout.addWidget(QLabel('Smoothing'))
-        self.smooth_combo = QComboBox()
-        for window, label in SMOOTHING_OPTIONS:
-            self.smooth_combo.addItem(label, window)
-        display_layout.addWidget(self.smooth_combo)
-        display_layout.addWidget(QLabel('Denoise'))
-        self.denoise_combo = QComboBox()
-        for key, label in DENOISE_OPTIONS:
-            self.denoise_combo.addItem(label, key)
-        display_layout.addWidget(self.denoise_combo)
         self.wl_label = QLabel('Wavelength band')
         self.wl_label.setObjectName('statusHint')
         display_layout.addWidget(self.wl_label)
@@ -572,7 +647,8 @@ class MainWindow(QMainWindow):
         for key, label in FWHM_METHODS:
             self.fwhm_combo.addItem(label, key)
         self.fwhm_combo.activated.connect(self._fwhm_chosen)
-        mapping_layout.addWidget(self.fwhm_combo)
+        self.fwhm_combo.setMinimumHeight(26)
+        grid.addWidget(self.fwhm_combo, len(MAPPING_MODES) // 2, len(MAPPING_MODES) % 2)
         column.addWidget(mapping_box)
         measure_box = QGroupBox('Measurement')
         measure_layout = QVBoxLayout(measure_box)
@@ -601,6 +677,16 @@ class MainWindow(QMainWindow):
         analysis_box = QGroupBox('Analysis')
         analysis_layout = QVBoxLayout(analysis_box)
         analysis_layout.setSpacing(6)
+        analysis_layout.addWidget(QLabel('Smoothing'))
+        self.smooth_combo = QComboBox()
+        for window, label in SMOOTHING_OPTIONS:
+            self.smooth_combo.addItem(label, window)
+        analysis_layout.addWidget(self.smooth_combo)
+        analysis_layout.addWidget(QLabel('Denoise'))
+        self.denoise_combo = QComboBox()
+        for key, label in DENOISE_OPTIONS:
+            self.denoise_combo.addItem(label, key)
+        analysis_layout.addWidget(self.denoise_combo)
         self.analysis_combo = QComboBox()
         for key, label in ANALYSIS_OPTIONS:
             self.analysis_combo.addItem(label, key)
@@ -752,14 +838,12 @@ class MainWindow(QMainWindow):
     def _update_file_info(self) -> None:
         if self.data is None:
             self.file_name_label.setText('No file loaded')
-            self.file_path_label.setText('')
+            self.file_name_label.setToolTip('')
             self.file_detail_label.setText('')
             self.setWindowTitle('CL TIFF Analyser')
             return
         name = self.data.fullpath.name
-        parent = self.data.fullpath.parent
-        folder = str(parent)
-        short_folder = f'...\\{parent.name}' if parent.name else folder
+        folder = str(self.data.fullpath.parent)
         rows, cols, bands = self.data.spectral_cube.shape
         pixel = self.data.pixel_size_um
         pixel_text = f'{pixel:.4g} \u00b5m/px' if pixel > 0 else 'no spatial calibration'
@@ -769,13 +853,15 @@ class MainWindow(QMainWindow):
             axis_text = f'{low:.1f}-{high:.1f} nm'
         else:
             axis_text = f'channels 0-{bands - 1}'
-        wrapped = name.replace('-', '-\u200b').replace('_', '_\u200b')
-        self.file_name_label.setText(wrapped)
-        self.file_path_label.setText(short_folder.replace('\\', '\\\u200b'))
-        self.file_path_label.setToolTip(folder)
-        self.file_detail_label.setText(
-            f'{rows} x {cols}, {bands} bands\n{axis_text}\n{pixel_text}')
-        self.file_name_label.setToolTip(name)
+        elided_name = self.file_name_label.fontMetrics().elidedText(
+            name, Qt.TextElideMode.ElideMiddle, 214)
+        self.file_name_label.setText(elided_name)
+        self.file_name_label.setToolTip(f'{name}\n{folder}')
+        detail_text = f'{rows} x {cols}, {bands} bands | {axis_text} | {pixel_text}'
+        elided_detail = self.file_detail_label.fontMetrics().elidedText(
+            detail_text, Qt.TextElideMode.ElideRight, 354)
+        self.file_detail_label.setText(elided_detail)
+        self.file_detail_label.setToolTip(detail_text)
         self.setWindowTitle(f'CL TIFF Analyser - {name}')
 
     def _show_empty_state(self) -> None:
@@ -860,11 +946,7 @@ class MainWindow(QMainWindow):
         self.total_colormap = 'gray'
         self.total_map.set_colormap('gray')
         if self.selected_area == 'total_map':
-            index = self.colormap_combo.findData('gray')
-            if index >= 0:
-                self.colormap_combo.blockSignals(True)
-                self.colormap_combo.setCurrentIndex(index)
-                self.colormap_combo.blockSignals(False)
+            self._sync_colour_combos('gray')
         return 'gray'
     def _render_raw_total(self) -> None:
         layer = self.display_combo.currentData()
@@ -1046,11 +1128,7 @@ class MainWindow(QMainWindow):
             return
         if not selected:
             return
-        index = self.colormap_combo.findData(key)
-        if index >= 0:
-            self.colormap_combo.blockSignals(True)
-            self.colormap_combo.setCurrentIndex(index)
-            self.colormap_combo.blockSignals(False)
+        self._sync_colour_combos(key)
     def _show_scalar(self, panel: MapPanel, values: np.ndarray, colormap: str,
                      caption: str, units: str) -> None:
         finite = values[np.isfinite(values)]

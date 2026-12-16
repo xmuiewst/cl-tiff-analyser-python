@@ -32,9 +32,9 @@
 
 ![界面预览](docs/screenshot.png)
 
-*顶部是 File / View / Image Preset / Help 四个菜单和快捷栏；主图显示 Peak Wavelength（可见光真彩），带黄色 ROI 框和两条已量好的标尺（709.4 nm、300.0 nm）；右侧依次是显示选项、颜色轴、映射、测量、分析五组控制*
+*顶部是 File / View / Image Preset / Help / MCP For AI 五个菜单和快捷栏（快捷栏带 Colour axis 下拉、Export 下拉和当前文件信息）；主图显示 Peak Wavelength（可见光真彩），带黄色 ROI 框和两条已量好的标尺（709.4 nm、300.0 nm）；右侧依次是显示选项、颜色轴、映射、测量、分析五组控制（Smoothing / Denoise 在 Analysis 组里）*
 
-*English: the File / View / Image Preset / Help menus and the toolbar; the main map shows Peak Wavelength with an ROI box and two rulers (709.4 nm, 300.0 nm); the right column holds display, colour axis, mapping, measurement and analysis.*
+*English: the File / View / Image Preset / Help / MCP For AI menus and the toolbar (which also carries the Colour axis dropdown, the Export dropdown and the current file info); the main map shows Peak Wavelength with an ROI box and two rulers (709.4 nm, 300.0 nm); the right column holds display, colour axis, mapping, measurement and analysis (Smoothing / Denoise sit in the Analysis group).*
 
 [中文文档](#中文文档) · [English](#english)
 
@@ -102,9 +102,9 @@ Windows 也可直接双击 `run.bat`。
 │ ① 主图               │ ② 像素光谱            │ ⑤ 右侧控制面板    │
 │   ↑点这里选像素        │   ↑点这里切换拟合模式   │                  │
 │ [7个映射按钮][FWHM ▼] │                      │  Display Mode ▼  │
-│ [Color ▼][Import][Exp]│ [Export ▼]           │  Smoothing ▼     │
+│ [Color ▼][Import][Exp]│ [Export ▼]           │  Colour axis ▼   │
 ├──────────────────────┼──────────────────────┼──────────────────┤
-│ ③ ROI 图             │ ④ ROI 光谱            │  Denoise ▼       │
+│ ③ ROI 图             │ ④ ROI 光谱            │  … Analysis ▼    │
 │ [7个映射按钮][FWHM ▼] │                      │  Wavelength band  │
 │ [Color ▼][Exp ▼]     │ [Export ▼]           │  [Select ROI]    │
 └──────────────────────┴──────────────────────┴──────────────────┘
@@ -440,13 +440,12 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 ### 9.1 当前文件
 
-右侧栏最上方是 **File info**，导入后显示：
+**顶部快捷栏右侧**显示**当前文件信息**（不再占用右侧栏），导入后显示：
 
 | 项 | 内容 |
 | --- | --- |
-| 文件名 | 自动折行完整显示，悬停可看全名 |
-| 所在目录 | 显示父文件夹名（如 `...\2025-11-05-paper-used`），悬停看完整路径，文字可选中复制 |
-| 概要 | 尺寸 `75 x 75, 1024 bands`、波段 `283.0-714.7 nm`、像素尺寸 `0.02 µm/px` |
+| 文件名 | 单行显示，太长时中间省略；悬停在上面可看完整文件名与所在目录 |
+| 概要 | 尺寸 `75 x 75, 1024 bands`、波段 `283.0-714.7 nm`、像素尺寸 `0.02 µm/px`（同一行；悬停看完整文本） |
 
 窗口标题也同步显示文件名：`CL TIFF Analyser - xxx.ome.tiff`。
 
@@ -454,7 +453,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 ### 10. 菜单与导出
 
-顶部三个菜单：
+顶部菜单：
 
 | 菜单 | 内容 |
 | --- | --- |
@@ -462,6 +461,11 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 | **View** | Theme ▸ Dark / Light / Follow system · Colour bar on maps |
 | **Image Preset** | Edit preset... · Reset to defaults |
 | **Help** | Documentation · Keyboard shortcuts · Report an issue · Check for updates · About |
+| **MCP For AI** | What is MCP for AI?（弹出说明 + 可复制的 MCP 客户端配置）· Copy MCP client configuration |
+
+**快捷栏**除四个工具按钮外还带：`Colour axis`（与右侧 Colour axis 同步，作用于当前选中的地图）、`Export ▾`（Image (PNG)... / Data (CSV)... / OME-TIFF...，与 File → Export selected area 相同）、以及右侧的当前文件信息。
+
+**右侧栏**：Visualization Options（Display Mode、显示范围、Wavelength band、Select ROI）；Colour axis；Mapping；Measurement；Analysis（**Smoothing、Denoise** 以及 ROI average / trend / report 等分析项与 Export 按钮）。
 
 **导出作用于「当前选中的面板」**。单击主图、ROI 图、主光谱或 ROI 光谱中的任意一个，它的边框会高亮，状态栏显示 `Selected: ...`，之后 File → Export selected area 就是导出这一块：
 
@@ -662,9 +666,9 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 │ (1) main map         │ (2) point spectrum   │ (5) controls     │
 │   click = pick pixel │  click = toggle fit  │                  │
 │ [7 map buttons]      │                      │  Display Mode v  │
-│ [FWHM v]             │ [Export v]           │  Smoothing v     │
+│ [FWHM v]             │ [Export v]           │  Colour axis v   │
 ├──────────────────────┼──────────────────────┼──────────────────┤
-│ (3) ROI map          │ (4) ROI spectrum     │  Denoise v       │
+│ (3) ROI map          │ (4) ROI spectrum     │  ... Analysis v  │
 │ [7 map buttons]      │                      │  Wavelength band  │
 │ [FWHM v]             │ [Export v]           │  [Select ROI]    │
 └──────────────────────┴──────────────────────┴──────────────────┘
@@ -956,13 +960,12 @@ The panel is **non-modal**: leave it open, go back to the main window to change 
 
 ### The current file
 
-**File info** sits at the top of the right column and shows, once a TIFF is loaded:
+**File info** now sits on the right side of the top toolbar (the right column no longer holds it) and shows, once a TIFF is loaded:
 
 | Item | Contents |
 | --- | --- |
-| File name | wrapped so it reads in full; hover for the bare name |
-| Folder | the parent folder (for example `...\2025-11-05-paper-used`); hover for the full path, text is selectable |
-| Summary | shape `75 x 75, 1024 bands`, range `283.0-714.7 nm`, pixel size `0.02 µm/px` |
+| File name | single line, elided in the middle when long; hover for the full name and folder |
+| Summary | shape `75 x 75, 1024 bands`, range `283.0-714.7 nm`, pixel size `0.02 µm/px` on one line (hover for the full text) |
 
 The window title carries the file name too: `CL TIFF Analyser - xxx.ome.tiff`.
 
@@ -970,7 +973,7 @@ Files without a pixel size print `no spatial calibration` on that line.
 
 ### Menus and exports
 
-Three menus:
+Menus:
 
 | Menu | Contents |
 | --- | --- |
@@ -978,6 +981,11 @@ Three menus:
 | **View** | Theme ▸ Dark / Light / Follow system · Colour bar on maps |
 | **Image Preset** | Edit preset... · Reset to defaults |
 | **Help** | Documentation · Keyboard shortcuts · Report an issue · Check for updates · About |
+| **MCP For AI** | What is MCP for AI? (explanation + copyable client configuration) · Copy MCP client configuration |
+
+Besides the four tool buttons the **toolbar** carries: `Colour axis` (mirrors the right-hand Colour axis box, acts on the selected map), `Export ▾` (Image (PNG)... / Data (CSV)... / OME-TIFF..., same as File → Export selected area) and the current file info on the right.
+
+**Right column**: Visualization Options (Display Mode, display ranges, Wavelength band, Select ROI); Colour axis; Mapping; Measurement; Analysis (**Smoothing and Denoise** live here together with the analysis items and the Export button).
 
 **Export acts on the selected panel.** Click the main map, the ROI map, the main spectrum or the ROI spectrum; its border highlights, the status bar reads `Selected: ...`, and File → Export selected area writes that one:
 
