@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   直接把 core 能力暴露出去——不依赖 Qt，也不需要额外装包。工具：`read_tiff`、`compute_mapping`
   （可输出 PNG / npy）、`get_spectrum`、`fit_spectrum`、`fit_trend`、`denoise`、`export_ome_tiff`、
   `get_preset`；`--list` / `--call` 便于本地调试。安装版用 `CL-Analyser.exe --mcp` 即可直接跑 MCP（无需 Python 环境）。
+- **Agent Skill (`cl-tiff-analyser-skill`)**: a `SKILL.md` + tool reference that teaches an AI
+  agent to drive the MCP server (when to use, conventions, workflows, pitfalls) -
+  https://github.com/xmuiewst/cl-tiff-analyser-skill
+  / **Agent Skill（`cl-tiff-analyser-skill`）**：给 AI Agent 用的 `SKILL.md` + 工具参考（何时用、约定、
+  流程、坑）—— https://github.com/xmuiewst/cl-tiff-analyser-skill
 - **ROI selection is now a draggable box**: `Select ROI` → drag a rectangle on the main map;
   drag inside to move it, drag any of the 8 corner/edge handles to resize (the cursor changes);
   press Enter to confirm, Esc to cancel. The ROI map and spectrum update only after Enter.
