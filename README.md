@@ -267,7 +267,7 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 
 ### 17. 作者与许可
 
-MIT。作者：王森通（Sentong Wang），厦门大学。与 Delmic B.V. 无隶属关系。
+MIT。作者：王森童（Sentong Wang），厦门大学。与 Delmic B.V. 无隶属关系。
 
 ---
 
