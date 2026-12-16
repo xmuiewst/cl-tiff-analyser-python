@@ -252,7 +252,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 右侧 `Visualization Options` 里是两条独立的**直方图滑条**（ODEMIS 风格）：`Display range - total` 和 `Display range - ROI`（框出 ROI 之后才出现）——背景是当前映射值的分布直方图，选中区间高亮，下方显示 `Low` / `High`。两条各存各的范围，互不影响，同时作用于界面显示和导出的 PNG。
 
-- 拖动两端可拉窄颜色范围，看对比度
+- 拖动两端可拉窄颜色范围，看对比度；拖动中间高亮区可整体平移（宽度不变），点击外侧则最近的手柄跳到点击处
 - 刻度随当前数据现算（换映射、换文件、改波段都会变）
 - **数据范围一变（切映射、改波段、平滑、降噪、改 ROI、导入新文件），旧范围自动清掉，滑条回到整段数据区间**——不会出现「手柄卡在最左端拖不动」
 - ROI 滑条只重上色、不重算映射和光谱（复用已有结果），拖动手感与 total 一致
@@ -265,7 +265,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 - 中间是整幅图的平均光谱预览，两端手柄之间的区域高亮显示
 - 上方 `Low` / `High` 显示当前波段（nm），下方 `Center` / `Bandwidth` 显示中心波长与带宽
-- 拖任一手柄改波段；`Intensity`、`Ratio` 与显示模式里的 `CL Band Intensity` 会跟着重算
+- 拖任一手柄改波段；拖动中间高亮区整体平移（带宽不变）；`Intensity`、`Ratio` 与显示模式里的 `CL Band Intensity` 会跟着重算
 - 平滑、降噪改变工作副本后，预览曲线同步更新
 
 ### 8.1 导出图片预设
@@ -667,7 +667,7 @@ Pixels are honest; a plausible-looking wrong length is not.
 
 `Visualization Options` holds two independent histogram sliders (ODEMIS style): `Display range - total` and `Display range - ROI` (the second appears once an ROI exists). The background is the histogram of the mapped values, the selected interval is highlighted and `Low` / `High` are printed below. Each keeps its own range; both drive the on-screen map and the exported PNG.
 
-- Drag either end to narrow the colour range and raise contrast
+- Drag either end to narrow the colour range and raise contrast; drag the highlighted middle to slide the whole window (width unchanged); clicking outside jumps the nearest handle there
 - The scale is recomputed from the data at hand (mapping, file and band changes move it)
 - **Whenever the data domain changes - mapping, band, smoothing, denoise, ROI, new file - the old range is cleared and the slider reopens at the full range**, so the handles can never stick at the left end
 - The ROI slider only re-colours: it reuses the cached map and spectrum instead of recomputing them, so dragging feels the same as the total slider
@@ -680,7 +680,7 @@ The maps on screen draw the scale bar too: length, position, colour, font size a
 
 - The whole-image mean spectrum is drawn as a preview, with the selected band highlighted
 - `Low` / `High` are shown above the preview; `Center` and `Bandwidth` below
-- Drag either handle to change the band; `Intensity`, `Ratio` and the `CL Band Intensity` display mode follow it
+- Drag either handle to change the band; drag the highlighted middle to slide the whole band (width unchanged); `Intensity`, `Ratio` and the `CL Band Intensity` display mode follow it
 - Smoothing and denoising update the preview curve
 
 ### 10.1 Export image preset

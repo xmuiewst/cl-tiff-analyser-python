@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   / **波长波段滑条（ODEMIS 风格）** 取代原来的 Min WL / Max WL 两个独立滑块：一条带整图平均光谱预览
   的滑条、两个可拖手柄，上方显示 `Low` / `High`，下方显示 `Center` / `Bandwidth`；平滑、降噪后
   预览曲线同步刷新。
+- **Pan the selected range**: dragging inside the highlighted area of any of the three
+  sliders (display range total, display range ROI, wavelength band) slides the whole
+  window and keeps its width, with a horizontal resize cursor on hover; dragging either
+  edge still resizes and clicking outside jumps the nearest handle.
+  / **可整体平移选中区间**：三条滑条（显示范围 total、显示范围 ROI、波长波段）在中间高亮区按住拖动
+  可整体平移、宽度不变，悬停时显示水平光标；拖两端仍是改范围，点击外侧最近手柄跳到点击处。
 
 ### Fixed / 修复
 

@@ -514,6 +514,8 @@ class RangeSlider(QWidget):
         self._high = 1.0
         self._colormap = 'viridis'
         self._active = None
+        self._drag_width = 0.0
+        self._drag_offset = 0.0
         self._edges = None
         self._counts = None
         self._values_id = None
@@ -641,17 +643,38 @@ class RangeSlider(QWidget):
         high_x = track.left() + self._fraction(self._high) * track.width()
         return 'low' if abs(x - low_x) <= abs(x - high_x) else 'high'
 
+    def _handle_x(self) -> tuple:
+        track = self._track()
+        return (track.left() + self._fraction(self._low) * track.width(),
+                track.left() + self._fraction(self._high) * track.width())
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._active = self._nearest(event.position().x())
-            self._apply(event.position().x())
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        x = event.position().x()
+        low_x, high_x = self._handle_x()
+        if low_x < x < high_x:
+            self._active = 'pan'
+            self._drag_width = self._high - self._low
+            self._drag_offset = self._value_at(x) - self._low
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+        else:
+            self._active = self._nearest(x)
+            self._apply(x)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._active is not None:
             self._apply(event.position().x())
+            return
+        low_x, high_x = self._handle_x()
+        if low_x < event.position().x() < high_x:
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+        else:
+            self.unsetCursor()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._active = None
+        self.unsetCursor()
 
     def _apply(self, x: float) -> None:
         value = self._value_at(x)
@@ -659,6 +682,11 @@ class RangeSlider(QWidget):
             self.setValues(min(value, self._high), self._high)
         elif self._active == 'high':
             self.setValues(self._low, max(value, self._low))
+        elif self._active == 'pan':
+            width = self._drag_width
+            low = value - self._drag_offset
+            low = max(self._minimum, min(low, self._maximum - width))
+            self.setValues(low, low + width)
 
 class BandSlider(QWidget):
     """Two-handle wavelength band selector drawn over a spectrum preview."""
@@ -674,6 +702,8 @@ class BandSlider(QWidget):
         self._xs = None
         self._ys = None
         self._active = None
+        self._drag_width = 0.0
+        self._drag_offset = 0.0
         self.setMinimumHeight(92)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
@@ -803,19 +833,36 @@ class BandSlider(QWidget):
         return 'low' if abs(x - low_x) <= abs(x - high_x) else 'high'
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            plot = self._plot_rect()
-            y = event.position().y()
-            if plot.top() - 8.0 <= y <= plot.bottom() + 12.0:
-                self._active = self._nearest(event.position().x())
-                self._apply(event.position().x())
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        plot = self._plot_rect()
+        y = event.position().y()
+        if not (plot.top() - 8.0 <= y <= plot.bottom() + 12.0):
+            return
+        x = event.position().x()
+        low_x, high_x = self._xs_px(plot)
+        if low_x < x < high_x:
+            self._active = 'pan'
+            self._drag_width = self._high - self._low
+            self._drag_offset = self._value_at(x) - self._low
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+        else:
+            self._active = self._nearest(x)
+            self._apply(x)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._active is not None:
             self._apply(event.position().x())
+            return
+        low_x, high_x = self._xs_px(self._plot_rect())
+        if low_x < event.position().x() < high_x:
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+        else:
+            self.unsetCursor()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._active = None
+        self.unsetCursor()
 
     def _apply(self, x: float) -> None:
         value = self._value_at(x)
@@ -824,6 +871,11 @@ class BandSlider(QWidget):
             self.setValues(min(value, self._high - gap), self._high)
         elif self._active == 'high':
             self.setValues(self._low, max(value, self._low + gap))
+        elif self._active == 'pan':
+            width = self._drag_width
+            low = round(value - self._drag_offset, 1)
+            low = max(self._minimum, min(low, self._maximum - width))
+            self.setValues(low, low + width)
 
 def colormap_combo_entries(combo, options) -> None:
     combo.setIconSize(QSize(72, 14))
