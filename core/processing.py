@@ -57,15 +57,30 @@ def pca_denoise(cube: np.ndarray, components: int) -> tuple[np.ndarray, np.ndarr
     rows, cols, bands = cube.shape
     matrix = cube.reshape(rows * cols, bands).astype(np.float64)
     mean = matrix.mean(axis=0, keepdims=True)
-    centred = matrix - mean
+    matrix -= mean
+    centred = matrix
     keep = max(1, min(int(components), min(centred.shape)))
-    u, s, vt = np.linalg.svd(centred, full_matrices=False)
-    reconstruction = (u[:, :keep] * s[:keep]) @ vt[:keep, :] + mean
-    variance = s ** 2
-    total_variance = variance.sum()
-    explained = variance[:keep] / total_variance if total_variance > 0 else np.zeros(keep)
-    clipped = np.clip(reconstruction, 0, np.iinfo(np.uint16).max)
-    return clipped.reshape(rows, cols, bands).astype(np.uint16), explained
+    q = min(bands, keep + 10)
+    rng = np.random.default_rng(0)
+    omega = rng.standard_normal((bands, q))
+    Y = centred @ omega
+    for _ in range(2):
+        Y = centred @ (centred.T @ Y)
+    Q, _ = np.linalg.qr(Y)
+    B = Q.T @ centred
+    Ub, s, vt = np.linalg.svd(B, full_matrices=False)
+    u = Q @ Ub
+    total_variance = float(np.einsum('ij,ij->', centred, centred))
+    explained = (s[:keep] ** 2) / total_variance if total_variance > 0 else np.zeros(keep)
+    out = np.empty((rows * cols, bands), dtype=np.uint16)
+    high = np.iinfo(np.uint16).max
+    step = 8192
+    for a in range(0, rows * cols, step):
+        b = min(rows * cols, a + step)
+        block = (u[a:b, :keep] * s[:keep]) @ vt[:keep, :] + mean
+        np.clip(block, 0, high, out=block)
+        out[a:b] = block.astype(np.uint16)
+    return out.reshape(rows, cols, bands), explained
 
 def apply_denoise(cube: np.ndarray, mode: str) -> tuple[np.ndarray, str, np.ndarray | None]:
     if mode == 'off':
@@ -74,11 +89,16 @@ def apply_denoise(cube: np.ndarray, mode: str) -> tuple[np.ndarray, str, np.ndar
         window = 11 if mode == 'sg11' else 21
         rows, cols, bands = cube.shape
         out = np.empty_like(cube)
-        for i in range(rows):
-            for j in range(cols):
-                out[i, j, :] = np.clip(
-                    savitzky_golay(cube[i, j, :], window, 3), 0,
-                    np.iinfo(np.uint16).max).astype(np.uint16)
+        if bands <= window + 1:
+            return cube.copy(), f'Savitzky-Golay {window} pt', None
+        high = np.iinfo(np.uint16).max
+        step = 64
+        for a in range(0, rows, step):
+            b = min(rows, a + step)
+            block = cube[a:b].astype(np.float64)
+            filtered = savgol_filter(block, window, 3, axis=2, mode='interp')
+            np.clip(filtered, 0, high, out=filtered)
+            out[a:b] = filtered.astype(np.uint16)
         return out, f'Savitzky-Golay {window} pt', None
     components = 8
     if mode == 'pca4':

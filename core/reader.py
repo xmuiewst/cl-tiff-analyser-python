@@ -259,13 +259,14 @@ def read_odemis_tiff(path: str | Path) -> OdemisData:
         rows = int(first.imagewidth)
         cols = int(first.imagelength)
         count = len(spectral)
-        cube = np.zeros((cols, rows, count), dtype=np.uint16)
-        for slot, page_index in enumerate(spectral):
+        layers = []
+        for page_index in spectral:
             page = pages[page_index]
             array = page.asarray()
             if array.ndim == 3:
                 array = array[..., 0]
-            cube[:, :, slot] = array.astype(np.uint16, copy=False)
+            layers.append(array.astype(np.uint16, copy=False))
+        cube = np.ascontiguousarray(np.moveaxis(np.stack(layers, axis=0), 0, -1))
         survey = None
         if info['survey'] is not None:
             survey = pages[info['survey']].asarray()
@@ -290,7 +291,7 @@ def read_odemis_tiff(path: str | Path) -> OdemisData:
         wavelengths = np.arange(1, count + 1, dtype=float)
         warnings.append(
             'Angle-resolved data carries no wavelength calibration; using the channel index.')
-    total_intensity = cube.astype(np.float64).sum(axis=2)
+    total_intensity = cube.sum(axis=2, dtype=np.float64)
     layer_geometry = parse_layer_geometry(description)
     pixel_size = 0.0
     for layer_key in ('spectrum', 'concurrent', 'survey', 'preview'):

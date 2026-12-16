@@ -287,3 +287,93 @@ def fit_multi_peak(x: np.ndarray, y: np.ndarray, model: str = 'gaussian',
     fitted = single.amplitude * shape(x, single.centre, single.fwhm) + single.baseline
     return MultiPeakFit(peaks=[peak], baseline=single.baseline, fitted=fitted,
                         rsquare=single.rsquare, valid=True)
+
+_SQRT2LN2 = 2.0 * np.sqrt(2.0 * np.log(2.0))
+
+def batch_nonlinear_fit(x: np.ndarray, spectra: np.ndarray, model: str = 'gaussian'):
+    x = np.asarray(x, dtype=np.float64).ravel()
+    Y = np.asarray(spectra, dtype=np.float64)
+    if Y.ndim == 1:
+        Y = Y[None, :]
+    N, K = Y.shape
+    nan = np.full(N, np.nan)
+    none = np.zeros(N, dtype=bool)
+    if K != x.size or K < 8:
+        return nan, nan, nan, nan, nan, none
+    span = float(x.max() - x.min())
+    if span <= 0:
+        return nan, nan, nan, nan, nan, none
+    min_width = span / K
+    max_width = span * MAX_WIDTH_FRACTION
+    nearest = np.argmax(Y, axis=1)
+    centre = x[nearest].copy()
+    ymean = Y.mean(axis=1)
+    p5 = np.percentile(Y, 5, axis=1)
+    peak = Y[np.arange(N), nearest]
+    half = p5 + 0.5 * (peak - p5)
+    mask = Y >= half[:, None]
+    cnt = mask.sum(axis=1)
+    first = np.argmax(mask, axis=1)
+    last = K - 1 - np.argmax(mask[:, ::-1], axis=1)
+    ok = (cnt >= 2) & (last > first)
+    step = span / max(1, K - 1)
+    width = np.where(ok, x[last] - x[first], span * 0.08)
+    width = np.clip(np.maximum(width, step * 2.0), min_width, max_width)
+    yy = np.einsum('ij,ij->i', Y, Y)
+    by = Y.sum(axis=1)
+    best = np.einsum('ij,ij->i', Y - ymean[:, None], Y - ymean[:, None])
+    total = best.copy()
+    amp = np.zeros(N)
+    base = ymean.copy()
+    cs = np.full(N, span * 0.08)
+    ws = width * 0.35
+    buf = np.empty((N, K))
+    tmp = np.empty((N, K))
+    lorentz = model == 'lorentzian'
+    for _ in range(14):
+        improved = np.zeros(N, dtype=bool)
+        for dc in (-1.0, 0.0, 1.0):
+            cc = np.clip(centre + dc * cs, x.min(), x.max())
+            for dw in (-1.0, 0.0, 1.0):
+                ww = np.clip(width + dw * ws, min_width, max_width)
+                np.subtract(x[None, :], cc[:, None], out=buf)
+                if lorentz:
+                    hw = np.maximum(ww, 1e-9) / 2.0
+                    np.divide(buf, hw[:, None], out=buf)
+                    np.multiply(buf, buf, out=buf)
+                    buf += 1.0
+                    np.reciprocal(buf, out=buf)
+                else:
+                    sigma = np.maximum(ww, 1e-9) / _SQRT2LN2
+                    np.multiply(buf, buf, out=buf)
+                    buf *= (-0.5 / (sigma * sigma))[:, None]
+                    np.exp(buf, out=buf)
+                aa = np.einsum('ij,ij->i', buf, buf)
+                ab = buf.sum(axis=1)
+                np.multiply(buf, Y, out=tmp)
+                ay = tmp.sum(axis=1)
+                det = aa * K - ab * ab
+                good = np.abs(det) >= 1e-12
+                denom = np.where(good, det, 1.0)
+                amp2 = np.where(good, (ay * K - by * ab) / denom, 0.0)
+                base2 = np.where(good, (aa * by - ab * ay) / denom, ymean)
+                res2 = np.where(good, yy - amp2 * ay - base2 * by, yy)
+                res2 = np.maximum(res2, 0.0)
+                better = res2 < best - 1e-12
+                if better.any():
+                    centre = np.where(better, cc, centre)
+                    width = np.where(better, ww, width)
+                    amp = np.where(better, amp2, amp)
+                    base = np.where(better, base2, base)
+                    best = np.where(better, res2, best)
+                    improved |= better
+        cs = np.where(improved, cs, cs * 0.5)
+        ws = np.where(improved, ws, ws * 0.5)
+        done = (~improved) & (cs < span * 1e-5) & (ws < min_width * 1e-3)
+        cs = np.where(done, 0.0, cs)
+        ws = np.where(done, 0.0, ws)
+    rsquare = np.where(total > 0, 1.0 - best / total, np.nan)
+    valid = (np.isfinite(centre) & np.isfinite(width) & (width < max_width)
+             & (amp > 0) & np.isfinite(rsquare) & (rsquare >= MIN_RSQUARE))
+    return centre, width, amp, base, rsquare, valid
+

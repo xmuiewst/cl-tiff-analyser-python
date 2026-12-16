@@ -4,6 +4,29 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.19.0] - 2026-12-15
+**中文** · **English**
+
+### Changed / 优化
+
+- **Gaussian/Lorentzian FWHM and R2 fits are batched and multi-threaded.** The per-pixel
+  spectrum fit is vectorised over 512-pixel chunks on 8 worker threads; the algorithm is
+  unchanged (identical results to the old scalar loop: max FWHM difference 0, R2 3e-13).
+  345x326x1024 stack: Gaussian 250 s -> 30 s, Lorentzian 194 s -> 24 s, Fit R2 250 s -> 30 s.
+  75x75: 13 s -> 1.4 s. The progress dialog and Cancel still work.
+  / **高斯/洛伦兹 FWHM 与 R2 拟合批量化 + 多线程**：每像素光谱拟合改为 512 像素分块向量化、8 线程
+  并行；算法不变（与旧标量循环一致：FWHM 最大差 0，R2 差 3e-13）。345×326×1024：高斯 250 s → 30 s，
+  洛伦兹 194 s → 24 s，Fit R2 250 s → 30 s；75×75：13 s → 1.4 s。进度框与取消照常工作。
+- **Savitzky-Golay denoise** filters in one vectorised pass instead of a per-pixel loop:
+  57 s -> 1 s on the same stack.
+  / **Savitzky-Golay 降噪** 改为整块向量化滤波：同数据 57 s → 1 s。
+- **PCA denoise** uses a randomised top-k SVD instead of the full 112k x 1024 SVD:
+  24 s -> 1.5 s (explained variance matches to 1e-13, max pixel difference 1/65535).
+  / **PCA 降噪** 改用随机化 top-k SVD：24 s → 1.5 s（解释方差一致到 1e-13，像素最大差 1/65535）。
+- **Large TIFF reading** stacks the pages once instead of 1024 strided assignments
+  and sums the intensity map directly in float64: 92 MB test stack 3.2 s -> 1.6 s.
+  / **大 TIFF 读取** 改为一次堆叠而非 1024 次跨步写入，总强度直接 float64 求和：92 MB 数据 3.2 s → 1.6 s。
+
 ## [5.18.0] - 2026-12-15
 **中文** · **English**
 

@@ -1,8 +1,10 @@
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Callable
+import os
 import numpy as np
-from .fitting import nonlinear_spectrum_fit
+from .fitting import batch_nonlinear_fit
 
 MAPPING_MODES: list[tuple[str, str]] = [
     ('intensity', 'Intensity'),
@@ -84,6 +86,65 @@ def _per_pixel(x: np.ndarray, cube: np.ndarray,
             raise OperationCancelled('Mapping cancelled by user')
     return out
 
+
+def _smooth_block(Y: np.ndarray, kernel: np.ndarray) -> np.ndarray:
+    margin = kernel.size // 2
+    width = Y.shape[1]
+    pad = np.pad(Y, ((0, 0), (margin, margin)), mode='constant')
+    out = np.zeros_like(Y)
+    for k in range(kernel.size):
+        out += kernel[k] * pad[:, k:k + width]
+    return out
+
+def _batch_fit_map(x: np.ndarray, cube: np.ndarray, model: str, field: str,
+                   smooth_window: int = 1,
+                   progress: Callable[[int, int], bool] | None = None) -> np.ndarray:
+    rows, cols, bands = cube.shape
+    out = np.zeros((rows, cols), dtype=float)
+    if bands < 8 or rows == 0 or cols == 0:
+        return out
+    kernel = None
+    if smooth_window and smooth_window > 1:
+        size = int(smooth_window)
+        if size % 2 == 0:
+            size += 1
+        kernel = np.hanning(size)
+        kernel = kernel / kernel.sum()
+    total = rows * cols
+    flat = cube.reshape(total, bands)
+    chunk = 512
+    ranges = [(a, min(total, a + chunk)) for a in range(0, total, chunk)]
+    workers = min(8, os.cpu_count() or 1, len(ranges))
+    out_flat = np.zeros(total, dtype=float)
+
+    def work(a: int, b: int):
+        block = flat[a:b].astype(np.float64)
+        if kernel is not None:
+            block = _smooth_block(block, kernel)
+        centre, width, amp, base, rsq, valid = batch_nonlinear_fit(x, block, model)
+        values = width if field == 'width' else rsq
+        return a, b, np.where(valid, values, 0.0)
+
+    done_px = 0
+    pool = ThreadPoolExecutor(max_workers=workers)
+    futures = []
+    try:
+        futures = [pool.submit(work, a, b) for a, b in ranges]
+        for future in as_completed(futures):
+            a, b, block = future.result()
+            out_flat[a:b] = block
+            done_px += b - a
+            done_rows = min(rows, done_px // cols)
+            if progress is not None and progress(done_rows, rows):
+                raise OperationCancelled('Mapping cancelled by user')
+    except BaseException:
+        for future in futures:
+            future.cancel()
+        raise
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+    return out_flat.reshape(rows, cols)
+
 def build_band_cumsum(cube: np.ndarray) -> np.ndarray:
     """Running sum along the spectral axis so any band sum is a subtraction."""
     depth = cube.shape[2]
@@ -163,17 +224,11 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
                                 smooth_window, progress)
             return values, MappingInfo('fwhm', 'FWHM (half-maximum)', 'nm')
         model = 'gaussian' if mode == 'fwhm_gauss' else 'lorentzian'
-        def compute(spectrum: np.ndarray) -> float:
-            fit = nonlinear_spectrum_fit(x, spectrum, model)
-            return fit.fwhm if fit.valid else 0.0
-        values = _per_pixel(x, cube, compute, smooth_window, progress)
+        values = _batch_fit_map(x, cube, model, 'width', smooth_window, progress)
         label = 'FWHM (Gaussian fit)' if model == 'gaussian' else 'FWHM (Lorentzian fit)'
         return values, MappingInfo('fwhm_fit', label, 'nm')
     if mode == 'fit_rsquare':
-        def compute(spectrum: np.ndarray) -> float:
-            fit = nonlinear_spectrum_fit(x, spectrum, 'gaussian')
-            return fit.rsquare if fit.valid else 0.0
-        values = _per_pixel(x, cube, compute, smooth_window, progress)
+        values = _batch_fit_map(x, cube, 'gaussian', 'rsquare', smooth_window, progress)
         return values, MappingInfo('rsquare', 'Gaussian Fit R2', '', 0.0, 1.0)
     raise ValueError(f'Unknown mapping mode: {mode}')
 
