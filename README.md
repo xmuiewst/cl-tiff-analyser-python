@@ -105,7 +105,7 @@ Windows 也可直接双击 `run.bat`。
 │ [Color ▼][Import][Exp]│ [Export ▼]           │  Smoothing ▼     │
 ├──────────────────────┼──────────────────────┼──────────────────┤
 │ ③ ROI 图             │ ④ ROI 光谱            │  Denoise ▼       │
-│ [7个映射按钮][FWHM ▼] │                      │  Min/Max WL ════ │
+│ [7个映射按钮][FWHM ▼] │                      │  Wavelength band  │
 │ [Color ▼][Exp ▼]     │ [Export ▼]           │  [Select ROI]    │
 └──────────────────────┴──────────────────────┴──────────────────┘
 ⑥ 状态栏：当前操作、警告、处理统计
@@ -255,8 +255,18 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 - 拖动两端可拉窄颜色范围，看对比度
 - 刻度随当前数据现算（换映射、换文件、改波段都会变）
 - **数据范围一变（切映射、改波段、平滑、降噪、改 ROI、导入新文件），旧范围自动清掉，滑条回到整段数据区间**——不会出现「手柄卡在最左端拖不动」
+- ROI 滑条只重上色、不重算映射和光谱（复用已有结果），拖动手感与 total 一致
 
 界面上的地图也显示比例尺：长度、位置、颜色、字号、衬底都跟随预设，主图和 ROI 图都有。
+
+### 8.1.2 波长波段滑条
+
+`Wavelength band` 是一条 ODEMIS 风格的双手柄波段滑条，取代了原来的 `Min WL` / `Max WL` 两个独立滑块：
+
+- 中间是整幅图的平均光谱预览，两端手柄之间的区域高亮显示
+- 上方 `Low` / `High` 显示当前波段（nm），下方 `Center` / `Bandwidth` 显示中心波长与带宽
+- 拖任一手柄改波段；`Intensity`、`Ratio` 与显示模式里的 `CL Band Intensity` 会跟着重算
+- 平滑、降噪改变工作副本后，预览曲线同步更新
 
 ### 8.1 导出图片预设
 
@@ -538,7 +548,7 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 
 | 参数 | 位置 | 取值范围 | 含义 | 默认 |
 | --- | --- | --- | --- | --- |
-| Min / Max WL | 右侧双滑块 | 数据实际波长范围 | `Intensity` 与 `Ratio` 的积分区间；其它映射不受影响 | 全波段 |
+| Wavelength band | 右侧谱图双柄滑条 | 数据实际波长范围 | `Intensity` 与 `Ratio` 的积分区间；上方 Low/High、下方 Center/Bandwidth；其它映射不受影响 | 全波段 |
 | 映射模式 | 图下方 7 个按钮 | 7 种 | 见第 4 节 | `Intensity` |
 | FWHM 算法 | 图下方下拉 | `Half-max` / `Gaussian` / `Lorentzian` | 见第 5 节 | `Half-max` |
 | 颜色轴 | 图下方下拉 | 8 种 | 见第 6 节 | `Parula` |
@@ -613,7 +623,7 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 │ [FWHM v]             │ [Export v]           │  Smoothing v     │
 ├──────────────────────┼──────────────────────┼──────────────────┤
 │ (3) ROI map          │ (4) ROI spectrum     │  Denoise v       │
-│ [7 map buttons]      │                      │  Min/Max WL ===  │
+│ [7 map buttons]      │                      │  Wavelength band  │
 │ [FWHM v]             │ [Export v]           │  [Select ROI]    │
 └──────────────────────┴──────────────────────┴──────────────────┘
 (6) status bar: current action, warnings, processing statistics
@@ -660,8 +670,18 @@ Pixels are honest; a plausible-looking wrong length is not.
 - Drag either end to narrow the colour range and raise contrast
 - The scale is recomputed from the data at hand (mapping, file and band changes move it)
 - **Whenever the data domain changes - mapping, band, smoothing, denoise, ROI, new file - the old range is cleared and the slider reopens at the full range**, so the handles can never stick at the left end
+- The ROI slider only re-colours: it reuses the cached map and spectrum instead of recomputing them, so dragging feels the same as the total slider
 
 The maps on screen draw the scale bar too: length, position, colour, font size and plate follow the preset, on the main map and the ROI map alike.
+
+### Wavelength band slider
+
+`Wavelength band` is an ODEMIS-style two-handle band selector that replaces the old separate `Min WL` / `Max WL` sliders:
+
+- The whole-image mean spectrum is drawn as a preview, with the selected band highlighted
+- `Low` / `High` are shown above the preview; `Center` and `Bandwidth` below
+- Drag either handle to change the band; `Intensity`, `Ratio` and the `CL Band Intensity` display mode follow it
+- Smoothing and denoising update the preview curve
 
 ### 10.1 Export image preset
 
@@ -1025,7 +1045,7 @@ Every control in the interface and what it actually changes.
 
 | Parameter | Location | Range | Meaning | Default |
 | --- | --- | --- | --- | --- |
-| Min / Max WL | Right-hand sliders | The wavelengths present in the file | Integration window for `Intensity` and `Ratio`; the other mappings ignore it | Full range |
+| Wavelength band | Right-hand spectrum slider | The wavelengths present in the file | Integration window for `Intensity` and `Ratio`; shows Low/High above and Center/Bandwidth below; other mappings ignore it | Full range |
 | Mapping | Seven buttons under each map | Seven modes | See the mapping table | `Intensity` |
 | FWHM algorithm | Dropdown under each map | `Half-max` / `Gaussian` / `Lorentzian` | See the FWHM table | `Half-max` |
 | Colour axis | Dropdown under each map | Eight palettes | See the colormap table | `Parula` |

@@ -2,7 +2,7 @@ from __future__ import annotations
 import numpy as np
 from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import (QColor, QIcon, QImage, QLinearGradient, QMouseEvent,
-                         QPainter, QPen, QPixmap)
+                         QPainter, QPen, QPixmap, QPolygonF)
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib import colormaps
@@ -625,6 +625,172 @@ class RangeSlider(QWidget):
             self.setValues(min(value, self._high), self._high)
         elif self._active == 'high':
             self.setValues(self._low, max(value, self._low))
+
+
+class BandSlider(QWidget):
+    """Two-handle wavelength band selector drawn over a spectrum preview."""
+
+    valuesChanged = pyqtSignal(float, float)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._minimum = 200.0
+        self._maximum = 800.0
+        self._low = 200.0
+        self._high = 800.0
+        self._xs = None
+        self._ys = None
+        self._active = None
+        self.setMinimumHeight(92)
+        self.setMouseTracking(True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,
+                           QSizePolicy.Policy.Fixed)
+
+    def set_spectrum(self, xs, ys) -> None:
+        self._xs = None if xs is None else np.asarray(xs, dtype=float)
+        self._ys = None if ys is None else np.asarray(ys, dtype=float)
+        self.update()
+
+    def setRange(self, minimum: float, maximum: float) -> None:
+        if maximum <= minimum:
+            maximum = minimum + 1.0
+        self._minimum = float(minimum)
+        self._maximum = float(maximum)
+        self._low = max(self._minimum, min(self._low, self._maximum))
+        self._high = max(self._low, min(self._high, self._maximum))
+        self.update()
+
+    def setValues(self, low: float, high: float) -> None:
+        low = max(self._minimum, min(float(low), self._maximum))
+        high = max(low, min(float(high), self._maximum))
+        if (low, high) == (self._low, self._high):
+            return
+        self._low, self._high = low, high
+        self.update()
+        self.valuesChanged.emit(self._low, self._high)
+
+    def values(self) -> tuple:
+        return self._low, self._high
+
+    def _plot_rect(self) -> QRectF:
+        margin = 12.0
+        return QRectF(margin, 20.0, max(1.0, self.width() - 2 * margin), 40.0)
+
+    def _fraction(self, value: float) -> float:
+        span = self._maximum - self._minimum
+        if span <= 0:
+            return 0.0
+        return (value - self._minimum) / span
+
+    def _value_at(self, x: float) -> float:
+        plot = self._plot_rect()
+        fraction = (x - plot.left()) / max(1.0, plot.width())
+        fraction = max(0.0, min(1.0, fraction))
+        value = self._minimum + fraction * (self._maximum - self._minimum)
+        return round(value, 1)
+
+    def _xs_px(self, plot: QRectF) -> tuple:
+        low_x = plot.left() + self._fraction(self._low) * plot.width()
+        high_x = plot.left() + self._fraction(self._high) * plot.width()
+        return low_x, high_x
+
+    def _curve_points(self, plot: QRectF) -> list:
+        if self._ys is None or self._xs is None or self._ys.size < 2:
+            return []
+        ys = self._ys.astype(float)
+        finite = np.isfinite(ys)
+        if not finite.any():
+            return []
+        lo = float(ys[finite].min())
+        hi = float(ys[finite].max())
+        norm = np.zeros_like(ys)
+        if hi > lo:
+            norm[finite] = (ys[finite] - lo) / (hi - lo)
+        span = max(1e-12, self._maximum - self._minimum)
+        fx = (self._xs - self._minimum) / span
+        keep = (fx >= 0.0) & (fx <= 1.0) & finite
+        inner = max(1.0, plot.height() - 2.0)
+        return [QPointF(plot.left() + float(f) * plot.width(),
+                        plot.bottom() - 1.0 - float(v) * inner)
+                for f, v in zip(fx[keep], norm[keep])]
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        plot = self._plot_rect()
+        text_colour = self.palette().windowText().color()
+        muted = QColor(text_colour)
+        muted.setAlpha(150)
+        accent = QColor('#2e7dff')
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(plot_background()))
+        painter.drawRoundedRect(plot, 3.0, 3.0)
+        points = self._curve_points(plot)
+        low_x, high_x = self._xs_px(plot)
+        if points:
+            painter.setPen(QPen(muted, 1.0))
+            painter.drawPolyline(QPolygonF(points))
+            clip = QRectF(low_x, plot.top() - 1.0, max(0.0, high_x - low_x), plot.height() + 2.0)
+            painter.save()
+            painter.setClipRect(clip)
+            painter.setPen(Qt.PenStyle.NoPen)
+            fill = QColor(text_colour)
+            fill.setAlpha(70)
+            painter.setBrush(fill)
+            polygon = QPolygonF(points + [QPointF(points[-1].x(), plot.bottom() - 1.0),
+                                          QPointF(points[0].x(), plot.bottom() - 1.0)])
+            painter.drawPolygon(polygon)
+            painter.setPen(QPen(text_colour, 1.2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPolyline(QPolygonF(points))
+            painter.restore()
+        painter.setPen(QPen(accent, 2.0))
+        for x in (low_x, high_x):
+            painter.drawLine(QPointF(x, plot.top() - 2.0), QPointF(x, plot.bottom() + 2.0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(accent)
+        for x in (low_x, high_x):
+            painter.drawRoundedRect(QRectF(x - 4.0, plot.bottom() - 4.0, 8.0, 8.0), 2.0, 2.0)
+        metrics = painter.fontMetrics()
+        painter.setPen(text_colour)
+        left_text = f'Low {self._low:.0f}'
+        right_text = f'High {self._high:.0f}'
+        painter.drawText(QPointF(plot.left(), 14.0), left_text)
+        painter.drawText(QPointF(plot.right() - metrics.horizontalAdvance(right_text), 14.0), right_text)
+        center = 0.5 * (self._low + self._high)
+        width_text = f'Bandwidth {self._high - self._low:.1f} nm'
+        center_text = f'Center {center:.0f} nm'
+        bottom = plot.bottom() + 16.0
+        painter.drawText(QPointF(plot.left(), bottom), center_text)
+        painter.drawText(QPointF(plot.right() - metrics.horizontalAdvance(width_text), bottom), width_text)
+
+    def _nearest(self, x: float) -> str:
+        plot = self._plot_rect()
+        low_x, high_x = self._xs_px(plot)
+        return 'low' if abs(x - low_x) <= abs(x - high_x) else 'high'
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            plot = self._plot_rect()
+            y = event.position().y()
+            if plot.top() - 8.0 <= y <= plot.bottom() + 12.0:
+                self._active = self._nearest(event.position().x())
+                self._apply(event.position().x())
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._active is not None:
+            self._apply(event.position().x())
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        self._active = None
+
+    def _apply(self, x: float) -> None:
+        value = self._value_at(x)
+        gap = max(0.1, (self._maximum - self._minimum) * 0.002)
+        if self._active == 'low':
+            self.setValues(min(value, self._high - gap), self._high)
+        elif self._active == 'high':
+            self.setValues(self._low, max(value, self._low + gap))
 
 def colormap_combo_entries(combo, options) -> None:
     combo.setIconSize(QSize(72, 14))

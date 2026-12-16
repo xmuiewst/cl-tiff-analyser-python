@@ -184,6 +184,14 @@ def _batch_fit_map(x: np.ndarray, cube: np.ndarray, model: str, field: str,
         pool.shutdown(wait=True, cancel_futures=True)
     return out_flat.reshape(rows, cols)
 
+def _sum_band(cube: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    idx = np.flatnonzero(mask)
+    if idx.size == 0:
+        return np.zeros(cube.shape[:2], dtype=np.float64)
+    if idx[-1] - idx[0] + 1 == idx.size:
+        return cube[:, :, idx[0]:idx[-1] + 1].sum(axis=2, dtype=np.float64)
+    return cube[:, :, mask].sum(axis=2, dtype=np.float64)
+
 def build_band_cumsum(cube: np.ndarray) -> np.ndarray:
     """Running sum along the spectral axis so any band sum is a subtraction."""
     depth = cube.shape[2]
@@ -213,7 +221,7 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
             else:
                 values = np.zeros(cube.shape[:2], dtype=np.float64)
         else:
-            values = cube[:, :, in_band].sum(axis=2, dtype=np.float64)
+            values = _sum_band(cube, in_band)
         return values, MappingInfo('intensity',
                                    f'Band Intensity ({round(low)}-{round(high)} nm)', 'counts')
     if mode == 'integrated_top':
@@ -234,8 +242,8 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
             sum_a = (cumsum[:, :, ia[-1] + 1] - cumsum[:, :, ia[0]]) if ia.size else 0.0
             sum_b = (cumsum[:, :, ib[-1] + 1] - cumsum[:, :, ib[0]]) if ib.size else 0.0
         else:
-            sum_a = cube[:, :, mask_a].sum(axis=2, dtype=np.float64)
-            sum_b = cube[:, :, mask_b].sum(axis=2, dtype=np.float64)
+            sum_a = _sum_band(cube, mask_a)
+            sum_b = _sum_band(cube, mask_b)
         with np.errstate(divide='ignore', invalid='ignore'):
             values = np.where(sum_b > 0, sum_a / sum_b, 0.0)
         return values, MappingInfo('ratio',

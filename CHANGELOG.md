@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [5.19.0] - 2026-12-15
 **中文** · **English**
 
+### Added / 新增
+
+- **Wavelength band slider (ODEMIS style)** replaces the two separate Min WL / Max WL
+  sliders: one bar with the whole-image mean spectrum as a preview, two draggable
+  handles, `Low` / `High` above it and `Center` / `Bandwidth` below. Smoothing and
+  denoising refresh the preview curve.
+  / **波长波段滑条（ODEMIS 风格）** 取代原来的 Min WL / Max WL 两个独立滑块：一条带整图平均光谱预览
+  的滑条、两个可拖手柄，上方显示 `Low` / `High`，下方显示 `Center` / `Bandwidth`；平滑、降噪后
+  预览曲线同步刷新。
+
+### Fixed / 修复
+
+- **ROI display-range slider lag**: every handle move recomputed the ROI mapping and
+  ROI spectrum (about 560 ms per step). It now reuses the cached ROI map result and
+  only re-colours - about 4 ms per step, the same feel as the total slider. ROI mean
+  spectrum is computed in float64 without copying the crop.
+  / **ROI 显示范围滑条卡顿**：原来每动一下都重算 ROI 映射与 ROI 光谱（每步约 560 ms）。现在复用
+  已缓存的 ROI 映射结果、只重新上色——每步约 4 ms，与 total 滑条手感一致；ROI 平均光谱也不再
+  整块复制为 float64。
+
 ### Changed / 优化
 
 - **Gaussian/Lorentzian FWHM and R2 fits are batched and multi-threaded.** The per-pixel

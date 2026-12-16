@@ -5,7 +5,7 @@ from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout,
                              QGroupBox, QHBoxLayout, QLabel, QMainWindow,
-                             QMessageBox, QProgressDialog, QPushButton, QSlider,
+                             QMessageBox, QProgressDialog, QPushButton,
                              QScrollArea, QSplitter, QToolBar, QVBoxLayout, QWidget)
 from core.colormaps import COLORMAP_OPTIONS, visible_rgb
 from core.fitting import fit_multi_peak
@@ -22,7 +22,7 @@ from .map_panel import MapPanel
 from .spectrum_panel import SpectrumPanel
 from .trend_dialog import TrendDialog
 from . import theme
-from .widgets import (MetricLabel, RangeSlider,
+from .widgets import (BandSlider, MetricLabel, RangeSlider,
                       colormap_combo_entries)
 DISPLAY_MODES = [
     ('clband', 'CL Band Intensity'),
@@ -76,6 +76,7 @@ class MainWindow(QMainWindow):
         self._cumsum_cache: np.ndarray | None = None
         self._cumsum_source: int | None = None
         self._trend_dialog = None
+        self._roi_cache = None
         self._band_timer = QTimer(self)
         self._band_timer.setSingleShot(True)
         self._band_timer.setInterval(16)
@@ -525,18 +526,14 @@ class MainWindow(QMainWindow):
         for key, label in DENOISE_OPTIONS:
             self.denoise_combo.addItem(label, key)
         display_layout.addWidget(self.denoise_combo)
-        self.wl_min_label = QLabel('Min WL: -')
-        display_layout.addWidget(self.wl_min_label)
-        self.wl_min_slider = QSlider(Qt.Orientation.Horizontal)
-        self.wl_min_slider.setRange(200, 800)
-        self.wl_min_slider.setValue(200)
-        display_layout.addWidget(self.wl_min_slider)
-        self.wl_max_label = QLabel('Max WL: -')
-        display_layout.addWidget(self.wl_max_label)
-        self.wl_max_slider = QSlider(Qt.Orientation.Horizontal)
-        self.wl_max_slider.setRange(200, 800)
-        self.wl_max_slider.setValue(800)
-        display_layout.addWidget(self.wl_max_slider)
+        self.wl_label = QLabel('Wavelength band')
+        self.wl_label.setObjectName('statusHint')
+        display_layout.addWidget(self.wl_label)
+        self.wl_slider = BandSlider()
+        self.wl_slider.setRange(200, 800)
+        self.wl_slider.setValues(200, 800)
+        self.wl_slider.valuesChanged.connect(self._on_band_slider)
+        display_layout.addWidget(self.wl_slider)
         self.roi_button = QPushButton('Select ROI')
         self.roi_button.setObjectName('primaryButton')
         display_layout.addWidget(self.roi_button)
@@ -653,8 +650,6 @@ class MainWindow(QMainWindow):
         self.display_combo.activated.connect(lambda _: self._on_display_mode())
         self.smooth_combo.activated.connect(lambda _: self._on_smoothing())
         self.denoise_combo.activated.connect(lambda _: self._on_denoise())
-        self.wl_min_slider.valueChanged.connect(self._on_band_slider)
-        self.wl_max_slider.valueChanged.connect(self._on_band_slider)
         self.roi_button.clicked.connect(self._start_roi)
         self.analysis_button.clicked.connect(self._run_analysis)
         self.export_button.clicked.connect(self._run_export)
@@ -677,8 +672,9 @@ class MainWindow(QMainWindow):
     def _status(self, text: str) -> None:
         self.status_label.setText(text)
     def _band(self) -> tuple[float, float]:
-        low = float(self.wl_min_slider.value())
-        high = float(self.wl_max_slider.value())
+        low, high = self.wl_slider.values()
+        low = float(low)
+        high = float(high)
         if low >= high:
             high = low + 1.0
         return low, high
@@ -705,6 +701,7 @@ class MainWindow(QMainWindow):
         self.denoised_cube = None
         self.denoise_mode = 'off'
         self.roi_points = []
+        self._roi_cache = None
         self.selected_pixel = (1, 1)
         self.total_view = 'mapping'
         self.total_mapping = 'intensity'
@@ -716,14 +713,11 @@ class MainWindow(QMainWindow):
         high = int(np.ceil(float(data.wavelengths.max())))
         if high <= low:
             high = low + 1
-        for slider in (self.wl_min_slider, self.wl_max_slider):
-            slider.blockSignals(True)
-            slider.setRange(low, high)
-            slider.blockSignals(False)
-        self.wl_min_slider.setValue(low)
-        self.wl_max_slider.setValue(high)
-        self.wl_min_label.setText(f'Min WL: {low}')
-        self.wl_max_label.setText(f'Max WL: {high}')
+        self.wl_slider.blockSignals(True)
+        self.wl_slider.setRange(low, high)
+        self.wl_slider.setValues(low, high)
+        self.wl_slider.blockSignals(False)
+        self._update_band_preview()
         self.total_range = None
         self.roi_range = None
         self._total_domain = None
@@ -916,6 +910,7 @@ class MainWindow(QMainWindow):
         self._show_scalar(self.total_map, self._working_cube().sum(axis=2, dtype=np.float64),
                           self.total_colormap, 'Layer not available in this file', 'counts')
     def _render_roi(self, refresh_spectrum: bool = True) -> None:
+        self._roi_cache = None
         if self.data is None or len(self.roi_points) != 2:
             hint = ('Import a TIFF, then press Select ROI\n'
                     'and click two opposite corners on the main map') \
@@ -941,6 +936,7 @@ class MainWindow(QMainWindow):
         if result is None:
             return
         values, info = result
+        self._roi_cache = (values, info, mode)
         self._apply_map(self.roi_map, values, info, self.roi_colormap, mode)
         self.roi_map.set_active_mapping(self.roi_mapping)
         self.roi_map.set_fwhm_method(self.roi_fwhm)
@@ -949,10 +945,10 @@ class MainWindow(QMainWindow):
             self._render_roi_spectrum(bounds)
     def _render_roi_spectrum(self, bounds) -> None:
         cube = self._working_cube()
-        sub = crop_cube(cube, bounds).astype(np.float64)
+        sub = crop_cube(cube, bounds)
         if sub.size == 0:
             return
-        average = sub.mean(axis=(0, 1))
+        average = sub.mean(axis=(0, 1), dtype=np.float64)
         suffix = ''
         if self.smooth_window > 1:
             suffix += f' | smoothed {self.smooth_window} pt'
@@ -965,14 +961,14 @@ class MainWindow(QMainWindow):
                 raw_sub = self.data.spectral_cube[bounds.row_start - 1:bounds.row_end,
                                                   bounds.col_start - 1:bounds.col_end, :]
                 raw = (self.data.wavelengths,
-                       raw_sub.astype(np.float64).mean(axis=(0, 1)))
+                       raw_sub.mean(axis=(0, 1), dtype=np.float64))
             caption = f'ROI Average Spectrum{suffix}'
         else:
             local_row, local_col = self.roi_selected_pixel
             local_row = max(1, min(sub.shape[0], local_row))
             local_col = max(1, min(sub.shape[1], local_col))
             self.roi_selected_pixel = (local_row, local_col)
-            spectrum = sub[local_row - 1, local_col - 1, :]
+            spectrum = sub[local_row - 1, local_col - 1, :].astype(np.float64)
             raw = None
             if self.data is not None and (self.smooth_window > 1 or self.denoise_mode != 'off'):
                 raw = (self.data.wavelengths,
@@ -1126,6 +1122,10 @@ class MainWindow(QMainWindow):
         if self.data is None:
             return
         self.roi_range = (float(low), float(high))
+        if self._roi_cache is not None:
+            values, info, mode = self._roi_cache
+            self._apply_map(self.roi_map, values, info, self.roi_colormap, mode)
+            return
         self._render_roi()
 
     def _set_mapping(self, which: str, key: str) -> None:
@@ -1321,6 +1321,7 @@ class MainWindow(QMainWindow):
         if self.data is None:
             return
         self._refresh_all()
+        self._update_band_preview()
         self._status('Smoothing off' if self.smooth_window <= 1 else
                      f'Smoothing {self.smooth_window} pt applied to displayed spectra '
                      f'and to FWHM/R2 fits')
@@ -1333,6 +1334,7 @@ class MainWindow(QMainWindow):
             self.denoised_cube = None
             self.denoise_mode = 'off'
             self._refresh_all()
+            self._update_band_preview()
             self._status('Denoise off')
             return
         self._status('Denoising...')
@@ -1348,19 +1350,23 @@ class MainWindow(QMainWindow):
         self.denoised_cube = cube
         self.denoise_mode = mode
         self._refresh_all()
+        self._update_band_preview()
         self._status(
             f'Denoise {label}: mean change {stats["mean_delta"]:.2f} counts, '
             f'max {stats["max_delta"]:.0f}, {stats["changed_pct"]:.1f}% of samples altered')
-    def _on_band_slider(self) -> None:
-        self.wl_min_label.setText(f'Min WL: {self.wl_min_slider.value()}')
-        self.wl_max_label.setText(f'Max WL: {self.wl_max_slider.value()}')
+    def _on_band_slider(self, low: float, high: float) -> None:
         if self.data is None:
             return
-        if self.wl_min_slider.value() >= self.wl_max_slider.value():
-            self.wl_max_slider.blockSignals(True)
-            self.wl_max_slider.setValue(self.wl_min_slider.value() + 1)
-            self.wl_max_slider.blockSignals(False)
         self._band_timer.start()
+
+    def _update_band_preview(self) -> None:
+        if self.data is None:
+            return
+        cube = self._working_cube()
+        spectrum = cube.mean(axis=(0, 1), dtype=np.float64)
+        if self.smooth_window > 1:
+            spectrum = hann_smooth(spectrum, self.smooth_window)
+        self.wl_slider.set_spectrum(self.data.wavelengths, spectrum)
     def _refresh_band_maps(self) -> None:
         if self.data is None:
             return
