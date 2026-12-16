@@ -55,6 +55,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Large TIFF reading** stacks the pages once instead of 1024 strided assignments
   and sums the intensity map directly in float64: 92 MB test stack 3.2 s -> 1.6 s.
   / **大 TIFF 读取** 改为一次堆叠而非 1024 次跨步写入，总强度直接 float64 求和：92 MB 数据 3.2 s → 1.6 s。
+- **Display range sliders are ODEMIS-style histograms**: `Display range - total` and
+  `Display range - ROI` now draw a 64-bin histogram of the mapped values with the
+  selected interval highlighted, two draggable handles and `Low` / `High` printed below
+  (same geometry as the band slider).
+  / **显示范围滑条改为 ODEMIS 风格直方图**：`Display range - total` 与 `Display range - ROI` 画出当前
+  映射值的 64 档直方图，选中区间高亮，两个可拖手柄，下方显示 `Low` / `High`（与波段滑条同款几何）。
+- **Wavelength dragging is smooth**: band changes now reuse the full-image cumulative sum
+  for the ROI band sum instead of re-summing the ROI cube (ROI band map 20 ms -> 2 ms), and
+  the 16 ms band timer throttles instead of debouncing, so both maps update while dragging
+  (about 20 ms per step on 345x326x1024).
+  / **波长拖动顺滑**：ROI 波段映射改用整图累积和的切片，不再重算 ROI 立方体（20 ms → 2 ms）；16 ms
+  定时器由防抖改为节流，拖动过程中两张图都实时刷新（345×326×1024 约 20 ms/步）。
 
 ## [5.18.0] - 2026-12-15
 **中文** · **English**

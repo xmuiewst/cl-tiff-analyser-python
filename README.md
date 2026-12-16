@@ -250,7 +250,7 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 
 ### 8.1.1 显示范围滑条
 
-右侧 `Visualization Options` 里是两条独立的渐变滑条：`Display range - total` 和 `Display range - ROI`（框出 ROI 之后才出现）。两条各存各的范围，互不影响，同时作用于界面显示和导出的 PNG。
+右侧 `Visualization Options` 里是两条独立的**直方图滑条**（ODEMIS 风格）：`Display range - total` 和 `Display range - ROI`（框出 ROI 之后才出现）——背景是当前映射值的分布直方图，选中区间高亮，下方显示 `Low` / `High`。两条各存各的范围，互不影响，同时作用于界面显示和导出的 PNG。
 
 - 拖动两端可拉窄颜色范围，看对比度
 - 刻度随当前数据现算（换映射、换文件、改波段都会变）
@@ -665,7 +665,7 @@ Pixels are honest; a plausible-looking wrong length is not.
 
 ### Display range sliders
 
-`Visualization Options` holds two independent gradient sliders: `Display range - total` and `Display range - ROI` (the second appears once an ROI exists). Each keeps its own range; both drive the on-screen map and the exported PNG.
+`Visualization Options` holds two independent histogram sliders (ODEMIS style): `Display range - total` and `Display range - ROI` (the second appears once an ROI exists). The background is the histogram of the mapped values, the selected interval is highlighted and `Low` / `High` are printed below. Each keeps its own range; both drive the on-screen map and the exported PNG.
 
 - Drag either end to narrow the colour range and raise contrast
 - The scale is recomputed from the data at hand (mapping, file and band changes move it)

@@ -811,10 +811,9 @@ class MainWindow(QMainWindow):
             self._cumsum_source = source
         return self._cumsum_cache
 
-    def _compute_mapping(self, data, mode: str, band):
+    def _compute_mapping(self, data, mode: str, band, cumsum=None):
         if mode not in SLOW_MODES:
-            cumsum = None
-            if mode in ('intensity', 'band_ratio'):
+            if cumsum is None and mode in ('intensity', 'band_ratio'):
                 cube = self._working_cube()
                 if data.spectral_cube is cube:
                     cumsum = self._band_cumsum()
@@ -932,7 +931,12 @@ class MainWindow(QMainWindow):
         cropped = self._with_cube(self.data, sub)
         cropped.wavelengths = self.data.wavelengths
         mode = self.roi_fwhm if is_fwhm_mode(self.roi_mapping) else self.roi_mapping
-        result = self._compute_mapping(cropped, mode, self._band())
+        cumsum = None
+        if mode in ('intensity', 'band_ratio'):
+            full = self._band_cumsum()
+            cumsum = full[bounds.row_start - 1:bounds.row_end,
+                          bounds.col_start - 1:bounds.col_end, :]
+        result = self._compute_mapping(cropped, mode, self._band(), cumsum)
         if result is None:
             return
         values, info = result
@@ -1081,10 +1085,10 @@ class MainWindow(QMainWindow):
                                 'range': (low, high)}
         if panel is self.total_map:
             self._sync_range_slider(self.range_slider, self.range_label,
-                                    data_low, data_high, (low, high), colormap)
+                                    data_low, data_high, (low, high), colormap, values)
         else:
             self._sync_range_slider(self.roi_range_slider, self.roi_range_label,
-                                    data_low, data_high, (low, high), colormap)
+                                    data_low, data_high, (low, high), colormap, values)
 
     def _push_scale_bar(self, panel) -> None:
         from core import export_preset
@@ -1102,11 +1106,12 @@ class MainWindow(QMainWindow):
 
     def _sync_range_slider(self, slider, label, data_low: float,
                            data_high: float, chosen: tuple,
-                           colormap: str) -> None:
+                           colormap: str, values=None) -> None:
         slider.blockSignals(True)
         slider.set_colormap(colormap)
         slider.setRange(data_low, data_high)
         slider.setValues(chosen[0], chosen[1])
+        slider.set_histogram(values)
         slider.blockSignals(False)
         usable = data_high > data_low
         label.setVisible(usable)
@@ -1357,7 +1362,8 @@ class MainWindow(QMainWindow):
     def _on_band_slider(self, low: float, high: float) -> None:
         if self.data is None:
             return
-        self._band_timer.start()
+        if not self._band_timer.isActive():
+            self._band_timer.start()
 
     def _update_band_preview(self) -> None:
         if self.data is None:

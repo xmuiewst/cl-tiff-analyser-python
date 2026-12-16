@@ -502,7 +502,7 @@ def colormap_preview(name: str, width: int = 72, height: int = 14) -> QPixmap:
 
 
 class RangeSlider(QWidget):
-    """Two-handle slider over a gradient, for choosing a display range."""
+    """Two-handle slider over a histogram of the mapped values."""
 
     valuesChanged = pyqtSignal(float, float)
 
@@ -514,7 +514,10 @@ class RangeSlider(QWidget):
         self._high = 1.0
         self._colormap = 'viridis'
         self._active = None
-        self.setMinimumHeight(44)
+        self._edges = None
+        self._counts = None
+        self._values_id = None
+        self.setMinimumHeight(70)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Fixed)
@@ -524,13 +527,38 @@ class RangeSlider(QWidget):
             self._colormap = name
             self.update()
 
+    def set_histogram(self, values) -> None:
+        if values is None:
+            self._edges = None
+            self._counts = None
+            self._values_id = None
+            self.update()
+            return
+        if id(values) == self._values_id and self._edges is not None:
+            return
+        arr = np.asarray(values, dtype=float).ravel()
+        finite = arr[np.isfinite(arr)]
+        self._values_id = id(values)
+        if finite.size == 0 or self._maximum <= self._minimum:
+            self._edges = None
+            self._counts = None
+        else:
+            counts, edges = np.histogram(finite, bins=64,
+                                         range=(self._minimum, self._maximum))
+            self._edges = edges
+            self._counts = counts
+        self.update()
+
     def setRange(self, minimum: float, maximum: float) -> None:
         if maximum <= minimum:
             maximum = minimum + 1.0
+        changed = (float(minimum), float(maximum)) != (self._minimum, self._maximum)
         self._minimum = float(minimum)
         self._maximum = float(maximum)
         self._low = max(self._minimum, min(self._low, self._maximum))
         self._high = max(self._low, min(self._high, self._maximum))
+        if changed:
+            self._values_id = None
         self.update()
 
     def setValues(self, low: float, high: float) -> None:
@@ -547,7 +575,7 @@ class RangeSlider(QWidget):
 
     def _track(self) -> QRectF:
         margin = 12.0
-        return QRectF(margin, 10.0, max(1.0, self.width() - 2 * margin), 14.0)
+        return QRectF(margin, 4.0, max(1.0, self.width() - 2 * margin), 40.0)
 
     def _fraction(self, value: float) -> float:
         span = self._maximum - self._minimum
@@ -567,39 +595,45 @@ class RangeSlider(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         track = self._track()
-        lut = _colormap_lut(self._colormap)
-        gradient = QLinearGradient(track.left(), 0.0, track.right(), 0.0)
-        for index in range(0, 256, 16):
-            colour = QColor(int(lut[index][0]), int(lut[index][1]), int(lut[index][2]))
-            gradient.setColorAt(index / 255.0, colour)
-        gradient.setColorAt(1.0, QColor(int(lut[255][0]), int(lut[255][1]), int(lut[255][2])))
+        text_colour = self.palette().windowText().color()
+        accent = QColor('#2e7dff')
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(gradient)
+        painter.setBrush(QColor(plot_background()))
         painter.drawRoundedRect(track, 3.0, 3.0)
         low_x = track.left() + self._fraction(self._low) * track.width()
         high_x = track.left() + self._fraction(self._high) * track.width()
-        painter.setBrush(QColor(15, 20, 27, 150))
-        if low_x > track.left():
-            painter.drawRect(QRectF(track.left(), track.top(),
-                                    low_x - track.left(), track.height()))
-        if high_x < track.right():
-            painter.drawRect(QRectF(high_x, track.top(),
-                                    track.right() - high_x, track.height()))
+        counts = self._counts
+        if counts is not None and counts.size and float(counts.max()) > 0:
+            peak = float(counts.max())
+            bars = counts.size
+            bar_w = track.width() / bars
+            inner = track.height() - 2.0
+            for index in range(bars):
+                value = float(counts[index])
+                if value <= 0:
+                    continue
+                height = value / peak * inner
+                x0 = track.left() + index * bar_w
+                middle = x0 + 0.5 * bar_w
+                fill = QColor(text_colour)
+                fill.setAlpha(160 if low_x <= middle <= high_x else 55)
+                painter.setBrush(fill)
+                painter.drawRect(QRectF(x0, track.bottom() - height, bar_w + 0.5, height))
+        painter.setPen(QPen(accent, 2.0))
         for x in (low_x, high_x):
-            pen = QPen(QColor('#2e7dff'))
-            pen.setWidth(3)
-            painter.setPen(pen)
-            painter.drawLine(QPointF(x, track.top() - 4),
-                             QPointF(x, track.bottom() + 4))
-        painter.setPen(QColor('#8fa3ba'))
-        painter.drawText(QRectF(track.left(), track.bottom() + 6,
-                                track.width(), 18),
-                         int(Qt.AlignmentFlag.AlignLeft),
-                         f'{self._low:.4g}')
-        painter.drawText(QRectF(track.left(), track.bottom() + 6,
-                                track.width(), 18),
-                         int(Qt.AlignmentFlag.AlignRight),
-                         f'{self._high:.4g}')
+            painter.drawLine(QPointF(x, track.top() - 2.0),
+                             QPointF(x, track.bottom() + 2.0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(accent)
+        for x in (low_x, high_x):
+            painter.drawRoundedRect(QRectF(x - 4.0, track.bottom() - 4.0, 8.0, 8.0), 2.0, 2.0)
+        painter.setPen(text_colour)
+        metrics = painter.fontMetrics()
+        left_text = f'Low {self._low:.4g}'
+        right_text = f'High {self._high:.4g}'
+        y = track.bottom() + 16.0
+        painter.drawText(QPointF(track.left(), y), left_text)
+        painter.drawText(QPointF(track.right() - metrics.horizontalAdvance(right_text), y), right_text)
 
     def _nearest(self, x: float) -> str:
         track = self._track()
@@ -625,7 +659,6 @@ class RangeSlider(QWidget):
             self.setValues(min(value, self._high), self._high)
         elif self._active == 'high':
             self.setValues(self._low, max(value, self._low))
-
 
 class BandSlider(QWidget):
     """Two-handle wavelength band selector drawn over a spectrum preview."""
