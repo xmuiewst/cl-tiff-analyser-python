@@ -5,13 +5,28 @@ import sys
 import threading
 import traceback
 from pathlib import Path
+
+APP_VERSION = '5.21'
+
+if '--mcp' in sys.argv:
+    if os.name == 'nt':
+        try:
+            sys.stdin = open(0, 'r', encoding='utf-8', errors='replace', closefd=False)
+        except Exception:
+            pass
+        try:
+            sys.stdout = open(1, 'w', encoding='utf-8', newline='\n', closefd=False)
+        except Exception:
+            pass
+    import mcp_server
+    mcp_server.SERVER_VERSION = APP_VERSION
+    raise SystemExit(mcp_server.main([arg for arg in sys.argv[1:] if arg != '--mcp']))
+
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox
 from ui import theme
 from ui.main_window import MainWindow
-
-APP_VERSION = '5.21'
 
 CHECKS: list = []
 
@@ -202,24 +217,7 @@ def _check_updates(window) -> None:
             QApplication.instance().quit()
     QTimer.singleShot(400, poll)
 
-def _run_mcp() -> int:
-    if os.name == 'nt':
-        try:
-            sys.stdin = open(0, 'r', encoding='utf-8', errors='replace', closefd=False)
-        except Exception:
-            pass
-        try:
-            sys.stdout = open(1, 'w', encoding='utf-8', newline='\n', closefd=False)
-        except Exception:
-            pass
-    if sys.stdin is None or sys.stdout is None:
-        return 1
-    from mcp_server import main as mcp_main
-    return mcp_main([arg for arg in sys.argv[1:] if arg != '--mcp'])
-
 def main() -> int:
-    if '--mcp' in sys.argv:
-        return _run_mcp()
     if '--selftest' in sys.argv:
         return _run_selftest()
     _install_exception_hook()
