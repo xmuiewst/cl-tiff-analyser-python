@@ -221,14 +221,15 @@ PCA 4 comp (99.82% var): mean 9.70 counts, max 1618, 92.8% samples altered
 | 主图点像素 | 红色方框标出该像素，右上显示其光谱 |
 | ROI 图点像素 | ROI 图上同样出现红色方框（局部坐标），光谱切换到该像素 |
 | 框 ROI（Select ROI） | 在主图上按住拖动拉出矩形框；框内按住可整体移动，拖 8 个手柄（四角/四边）改大小；按 **Enter** 确认、**Esc** 取消；确认后 ROI 图与 ROI 光谱才更新 |
-| 线扫第一点 | 青色圆圈标出；主图与 ROI 图同步显示（ROI 图上取点自动换算成全图坐标）|
-| 线扫第二点 | 两张图同时画出扫描路径（青色线段 + 两个端点），随后弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；Save figure 一次导出这三张图 |
+| 线扫（Line scan） | 在任意一张图上按住拖出一条线：**带箭头的线，箭头指向终点**（ROI 图上拖会自动换算成全图坐标），松开即弹出结果窗口：强度曲线、峰值/质心漂移、光谱瀑布图；`Save figure...` 一次导出这三张图 |
 | ROI 平均 | 弹出结果窗口：均值曲线 + min-max 带 + 多峰拟合标注 |
 | 测量 | 在主图**或 ROI 图**上按住拖动即可量一段距离 |
 
 **快捷栏**（菜单栏下方）：`Select pixel` / `Select ROI` / `Line scan` / `Measure`。测量也可从右侧 Measurement 分组的 Measure 按钮启动。
 
 **ROI 框选**：`Select ROI` 后在主图上拖出一个矩形（拖动时显示尺寸）；框内拖动整体平移，四角/四边手柄改大小（光标随位置变成 ↕ ↔ ⤡）；按 `Enter` 确认后 ROI 图与 ROI 光谱才更新并把本次选择写进 ROI；`Esc` 取消重画。
+
+**线扫结果窗口**的光谱瀑布图可以调：`Waterfall X axis` 选 `Distance` 或 `Wavelength`（另一项自动变成纵轴），`Colour axis` 选色图（Turbo / Viridis / Parula / Jet / Gray / Hot / Bone）；`Save figure...` 仍受地图 Image Preset 控制（字体、背景、dpi、网格等）。
 
 **标尺支持多个并存**：每次拖动生成一条，颜色自动轮换（青、黄、红、蓝、紫），中点标注距离。右侧 Measurement 分组列出所有标尺，每项右侧有 `x` 可单独删除，底部 `Clear all` 一次清空，`Reset label positions` 一键把所有标签放回线旁（清掉拖动偏移）。
 
@@ -519,7 +520,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 1. 漏装 `imagecodecs` 会报 `requires the 'imagecodecs' package`；装到 2026.11 系列则报 `could not import name 'lzw_decode'`，执行 `pip install "imagecodecs<=2026.3.6"` 回退
 2. conda 的 MKL 版 numpy 在部分机器上 `np.linalg` 崩溃——本项目用 conda 建环境 + pip 装包规避
-3. ROI 和线扫都在主图上点，不是点光谱图
+3. ROI 框选和线扫都在主图 / ROI 图上操作，不是点光谱图
 4. 点映射按钮前必须先框 ROI
 5. 改波长滑块只有 `Intensity` / `Ratio` 会重算
 6. PCA 去噪改变定量值，比较前切回 Off
@@ -674,14 +675,15 @@ The default theme is dark: `#0f141b` background, `#2e7dff` accent, rounded contr
 | Click the main map | Red box marks the pixel (full coordinates), the top-right spectrum follows |
 | Click the ROI map | Red box marks the pixel (ROI-local coordinates), the bottom-right spectrum follows |
 | Select ROI | Drag a rectangle on the main map; drag inside it to move, drag any of the 8 handles (corners/edges) to resize; press **Enter** to confirm, **Esc** to cancel; the ROI map and spectrum update only after Enter |
-| First line-scan point | Cyan circle, shown on both maps (ROI picks are converted to full coordinates) |
-| Second line-scan point | Both maps draw the path, then a result window opens: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
+| Line scan | Press and drag on either map: the line is drawn as an **arrow pointing at the end point** (ROI-map picks are converted to full coordinates); releasing opens the result window: intensity trace, peak and centroid drift, spectral waterfall. **Save figure writes all three** |
 | ROI average | Result window: mean curve, min-max band, multi-peak fit annotations |
 | Measure | **Drag** on the main map or the ROI map to measure a span |
 
 **Toolbar** (under the menu bar): `Select pixel` / `Select ROI` / `Line scan` / `Measure`. Measuring also starts from the Measure button in the Measurement group.
 
 **ROI box**: after `Select ROI`, drag a rectangle on the main map (its size is shown while dragging); drag inside it to move the whole box, drag any of the 8 corner/edge handles to resize (the cursor changes to ↕ ↔ ⤡). Press `Enter` to confirm - only then do the ROI map and spectrum update and the selection become the ROI; `Esc` cancels and lets you draw again.
+
+**Line-scan result window**: the spectral waterfall can be adjusted - `Waterfall X axis` picks `Distance` or `Wavelength` (the other becomes the Y axis), `Colour axis` picks the colormap (Turbo / Viridis / Parula / Jet / Gray / Hot / Bone). `Save figure...` is still styled by the map Image Preset (font, background, dpi, grid...).
 
 **Rulers stack.** Each drag adds one, cycling through cyan, yellow, red, blue and purple, with the length printed at its midpoint. The Measurement group lists them all; the `x` on each row deletes that ruler, `Clear all` empties the list, and `Reset label positions` puts every label back beside its line, discarding dragged offsets.
 
@@ -1031,7 +1033,7 @@ The notes shown in the dialog come from the release body; when the GitHub API is
 
 1. Missing `imagecodecs` raises `requires the 'imagecodecs' package`. The 2026.11 series removed `lzw_decode` and fails with `could not import name 'lzw_decode'`; requirements.txt caps it at `<=2026.3.6`.
 2. The conda MKL build of numpy crashes inside `np.linalg` on some machines, which is why this project creates the conda env and then installs the wheels with pip.
-3. ROI selection and line scan start from the main map, never from a spectrum plot.
+3. ROI selection and line scan both start on the main map or the ROI map, never on a spectrum plot.
 4. A mapping button needs an existing ROI.
 5. Changing the band only recomputes `Intensity` and `Ratio`.
 6. PCA denoising changes quantitative values; switch it off before comparing.

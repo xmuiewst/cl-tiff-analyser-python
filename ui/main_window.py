@@ -256,7 +256,7 @@ class MainWindow(QMainWindow):
         actions = (
             ('Select pixel', self._start_pick, 'Click a pixel to read its spectrum'),
             ('Select ROI', self._start_roi, 'Drag a box, adjust it, then press Enter'),
-            ('Line scan', self._run_analysis_linescan, 'Click two points along a line'),
+            ('Line scan', self._run_analysis_linescan, 'Drag along a line (arrow shows its direction)'),
             ('Measure', self._start_measure, 'Click two points to read the distance'),
         )
         for label, slot, tip in actions:
@@ -283,7 +283,7 @@ class MainWindow(QMainWindow):
         self.line_scan_points = []
         self.total_map.view.set_pick_mode('linescan')
         self.roi_map.view.set_pick_mode('linescan')
-        self._status('Line scan: click the first point')
+        self._status('Line scan: drag from the start point to the end point (the arrow shows the direction)')
 
     def _set_selected_area(self, name: str) -> None:
         self.selected_area = name
@@ -634,6 +634,8 @@ class MainWindow(QMainWindow):
         self.total_map.roiCornerPicked.connect(lambda r, c: self._on_view_corner(r, c, 'total'))
         self.total_map.roiConfirmed.connect(self._confirm_roi_box)
         self.total_map.roiCancelled.connect(self._roi_selection_cancelled)
+        self.total_map.lineScanCompleted.connect(lambda a, b, c, d: self._line_scan_drawn(a, b, c, d, 'total'))
+        self.roi_map.lineScanCompleted.connect(lambda a, b, c, d: self._line_scan_drawn(a, b, c, d, 'roi'))
         self.roi_map.mappingRequested.connect(lambda key: self._set_mapping('roi', key))
         self.roi_map.fwhmChanged.connect(lambda key: self._set_mapping('roi', key))
         self.roi_map.pixelClicked.connect(lambda r, c: self._pick_pixel(r, c, 'roi'))
@@ -1266,13 +1268,34 @@ class MainWindow(QMainWindow):
             self.roi_map.view.set_scan_line(self._to_roi_point(row, col))
             self._status('Line scan: start (' + str(row) + ', ' + str(col) + '). Click the end point.')
             return
+        self._finish_line_scan()
+
+    def _line_scan_drawn(self, row0: int, col0: int, row1: int, col1: int,
+                         which: str = 'total') -> None:
+        if self.picking_mode != 'linescan':
+            return
+        if which == 'roi':
+            if len(self.roi_points) != 2:
+                return
+            bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
+                                  self._working_cube().shape[0],
+                                  self._working_cube().shape[1])
+            if not bounds.valid:
+                return
+            row0 = bounds.row_start + row0 - 1
+            col0 = bounds.col_start + col0 - 1
+            row1 = bounds.row_start + row1 - 1
+            col1 = bounds.col_start + col1 - 1
+        self.line_scan_points = [(int(row0), int(col0)), (int(row1), int(col1))]
+        self._finish_line_scan()
+
+    def _finish_line_scan(self) -> None:
         self.picking_mode = 'pixel'
         self.total_map.view.set_pick_mode('pixel')
         self.roi_map.view.set_pick_mode('pixel')
         self.total_map.view.set_pending_corner(None, None)
         start, end = self.line_scan_points
         self.line_scan_points = []
-        self.total_map.view.set_pending_corner(None, None)
         self.total_map.view.set_scan_line(start, end)
         self.roi_map.view.set_scan_line(self._to_roi_point(*start),
                                         self._to_roi_point(*end))
@@ -1812,8 +1835,8 @@ class MainWindow(QMainWindow):
             self.total_map.view.set_pick_mode('linescan')
             self.roi_map.view.set_pick_mode('linescan')
             self.total_map.view.set_pending_corner(None, None)
-            self.roi_status.setText('Line scan: click two points on either map')
-            self._status('Line scan: click the start and the end point on either map.')
+            self.roi_status.setText('Line scan: drag a line on either map (arrow = direction)')
+            self._status('Line scan: drag from the start point to the end point (the arrow shows the direction).')
     def _run_export(self) -> None:
         key = self.analysis_export_combo.currentData()
         if self.data is None:

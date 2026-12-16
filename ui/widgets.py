@@ -1,4 +1,5 @@
 from __future__ import annotations
+import math
 import numpy as np
 from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import (QColor, QIcon, QImage, QLinearGradient, QMouseEvent,
@@ -61,6 +62,7 @@ class ImageView(QWidget):
     measureCompleted = pyqtSignal(int, int, int, int)
     roiConfirmed = pyqtSignal(int, int, int, int)
     roiCancelled = pyqtSignal()
+    lineScanCompleted = pyqtSignal(int, int, int, int)
     activated = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -98,6 +100,27 @@ class ImageView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._label)
+    @staticmethod
+    def _draw_arrow(painter: QPainter, p0: QPointF, p1: QPointF, colour: QColor,
+                    width: float = 2.0) -> None:
+        dx = p1.x() - p0.x()
+        dy = p1.y() - p0.y()
+        length = math.hypot(dx, dy)
+        if length < 1e-6:
+            return
+        pen = QPen(colour)
+        pen.setWidthF(width)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(p0, p1)
+        head = min(14.0, max(6.0, length * 0.25))
+        angle = math.atan2(dy, dx)
+        spread = math.radians(24.0)
+        for sign in (-1.0, 1.0):
+            hx = p1.x() - head * math.cos(angle + sign * spread)
+            hy = p1.y() - head * math.sin(angle + sign * spread)
+            painter.drawLine(p1, QPointF(hx, hy))
+
     def set_pick_mode(self, mode: str) -> None:
         if mode != 'roi' and self._pending_roi is not None:
             self.clear_pending_roi()
@@ -415,18 +438,14 @@ class ImageView(QWidget):
             start, end = self._scan_line
             p0 = to_screen(start[0], start[1])
             p1 = to_screen(end[0], end[1])
+            colour = QColor('#8be9fd')
             if start != end:
-                pen = QPen(QColor('#8be9fd'))
-                pen.setWidth(2)
-                pen.setStyle(Qt.PenStyle.SolidLine)
-                painter.setPen(pen)
-                painter.drawLine(int(p0.x()), int(p0.y()), int(p1.x()), int(p1.y()))
-            pen = QPen(QColor('#8be9fd'))
+                self._draw_arrow(painter, p0, p1, colour)
+            pen = QPen(colour)
             pen.setWidth(2)
             painter.setPen(pen)
-            for point in {start, end}:
-                centre = to_screen(point[0], point[1])
-                painter.drawEllipse(int(centre.x() - 5), int(centre.y() - 5), 10, 10)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(int(p0.x() - 4), int(p0.y() - 4), 8, 8)
         def draw_measure(start, end, label, colour, label_offset=None,
                          index=None, alpha=255):
             p0 = to_screen(start[0], start[1])
@@ -461,8 +480,17 @@ class ImageView(QWidget):
                          QColor(item.get('color', '#06d6a0')),
                          item.get('label_offset'), index)
         if self._drag_start is not None and self._drag_current is not None:
-            draw_measure(self._drag_start, self._drag_current, 'dragging...',
-                         QColor('#06d6a0'), alpha=160)
+            if self._pick_mode == 'linescan':
+                p0 = to_screen(self._drag_start[0], self._drag_start[1])
+                p1 = to_screen(self._drag_current[0], self._drag_current[1])
+                colour = QColor('#8be9fd')
+                self._draw_arrow(painter, p0, p1, colour)
+                painter.setPen(QPen(colour))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(int(p0.x() - 4), int(p0.y() - 4), 8, 8)
+            else:
+                draw_measure(self._drag_start, self._drag_current, 'dragging...',
+                             QColor('#06d6a0'), alpha=160)
         if self._marker is not None:
             row, col = self._marker
             centre = to_screen(row, col)
@@ -534,6 +562,14 @@ class ImageView(QWidget):
             self._drag_current = point
             self._redraw()
             return
+        if self._pick_mode == 'linescan':
+            point = self._image_point(event)
+            if point is None:
+                return
+            self._drag_start = point
+            self._drag_current = point
+            self._redraw()
+            return
         if self._pick_mode == 'roi':
             self._roi_mouse_press(event.position())
             return
@@ -547,9 +583,7 @@ class ImageView(QWidget):
             return
         if self._pick_mode == 'off':
             return
-        if self._pick_mode == 'linescan':
-            self.roiCornerPicked.emit(row, col)
-        elif self._pick_mode == 'measure':
+        if self._pick_mode == 'measure':
             self.measurePicked.emit(row, col)
         else:
             self.pixelClicked.emit(row, col)
@@ -656,7 +690,10 @@ class ImageView(QWidget):
         self._drag_start = None
         self._drag_current = None
         if start != end:
-            self.measureCompleted.emit(start[0], start[1], end[0], end[1])
+            if self._pick_mode == 'linescan':
+                self.lineScanCompleted.emit(start[0], start[1], end[0], end[1])
+            else:
+                self.measureCompleted.emit(start[0], start[1], end[0], end[1])
         self._redraw()
 
     def eventFilter(self, watched, event) -> bool:

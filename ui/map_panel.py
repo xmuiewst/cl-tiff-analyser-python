@@ -12,6 +12,7 @@ class MapPanel(QWidget):
     roiCornerPicked = pyqtSignal(int, int)
     roiConfirmed = pyqtSignal(int, int, int, int)
     roiCancelled = pyqtSignal()
+    lineScanCompleted = pyqtSignal(int, int, int, int)
     measurePicked = pyqtSignal(int, int)
     measureCompleted = pyqtSignal(int, int, int, int)
 
@@ -34,6 +35,7 @@ class MapPanel(QWidget):
         self.view.roiCornerPicked.connect(self.roiCornerPicked)
         self.view.roiConfirmed.connect(self.roiConfirmed)
         self.view.roiCancelled.connect(self.roiCancelled)
+        self.view.lineScanCompleted.connect(self.lineScanCompleted)
         self.view.measurePicked.connect(self.measurePicked)
         self.view.measureCompleted.connect(self.measureCompleted)
         self.view.activated.connect(self.activated)

@@ -24,6 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   / **ROI 改为可拖动/缩放的选框**：`Select ROI` 后在主图上按住拖出矩形；框内按住整体移动，8 个
   手柄（四角/四边）改大小、光标随位置变化；按 `Enter` 确认、`Esc` 取消；确认后 ROI 图与 ROI 光谱
   才更新。
+- **Line scan is dragged like Measure**: press-drag-release on either map draws an arrow
+  (the arrowhead marks the end point, so the direction is obvious) and opens the result
+  window on release; ROI-map drags convert to full-image coordinates. The spectral
+  waterfall gains a `Waterfall X axis` selector (Distance or Wavelength - the other becomes
+  the Y axis) and a `Colour axis` colormap selector; `Save figure...` still applies the
+  map Image Preset.
+  / **线扫改为像 Measure 一样拖拽**：在任意一张图上按住拖到终点松开，画出来的线带箭头（箭头指向
+  终点，方向一目了然），松开即弹出结果窗口；ROI 图上拖动自动换算全图坐标。光谱瀑布图新增
+  `Waterfall X axis` 选择（Distance 或 Wavelength，另一项自动变 Y 轴）和 `Colour axis` 色图
+  选择；`Save figure...` 仍受地图 Image Preset 控制。
 
 ## [5.20.0] - 2026-12-17
 **中文** · **English**

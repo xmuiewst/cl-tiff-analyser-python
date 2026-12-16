@@ -1,8 +1,9 @@
 from __future__ import annotations
 from pathlib import Path
 import numpy as np
-from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QMessageBox,
-                             QPlainTextEdit, QPushButton, QVBoxLayout)
+from PyQt6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QHBoxLayout,
+                             QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+                             QVBoxLayout)
 from core import export_preset
 from core.fitting import fit_multi_peak
 from .annotation_drag import LabelDragger
@@ -134,11 +135,17 @@ class RoiAverageDialog(QDialog):
         SpectrumExportDialog(self, self._plot, labels, filename='roi_average.png').exec()
 
 class LineScanDialog(QDialog):
+    WATERFALL_CMAPS = [('turbo', 'Turbo'), ('viridis', 'Viridis'), ('parula', 'Parula'),
+                       ('jet', 'Jet'), ('gray', 'Gray'), ('hot', 'Hot'), ('bone', 'Bone')]
+
     def __init__(self, profile, parent=None):
         super().__init__(parent)
         self.setWindowTitle('Line scan')
-        self.resize(980, 820)
+        self.resize(980, 880)
         self._profile = profile
+        self._water_canvas = None
+        self._water_axes = None
+        self._water_colorbar = None
         layout = QVBoxLayout(self)
         if profile.get('calibrated', True):
             length_text = f"Length {profile['length']:.1f} nm"
@@ -172,16 +179,26 @@ class LineScanDialog(QDialog):
         axes2.legend(loc='best', fontsize=8)
         peak_canvas.redraw()
         layout.addWidget(peak_canvas, 2)
+        controls = QHBoxLayout()
+        controls.addWidget(QLabel('Waterfall X axis:'))
+        self._x_axis_combo = QComboBox()
+        self._x_axis_combo.addItem('Distance', 'distance')
+        self._x_axis_combo.addItem(str(profile.get('axis_label') or 'Wavelength'), 'axis')
+        controls.addWidget(self._x_axis_combo)
+        controls.addWidget(QLabel('Colour axis:'))
+        self._cmap_combo = QComboBox()
+        for key, label in self.WATERFALL_CMAPS:
+            self._cmap_combo.addItem(label, key)
+        controls.addWidget(self._cmap_combo)
+        controls.addStretch(1)
+        layout.addLayout(controls)
         water_canvas = PlotCanvas(self, height=260)
-        axes3 = water_canvas.axes
-        mesh = axes3.pcolormesh(distance, axis, profile['profiles'].T,
-                                shading='auto', cmap='turbo')
-        axes3.set_xlabel(distance_label)
-        axes3.set_ylabel(profile['axis_label'])
-        axes3.set_title('Spectral waterfall', color=plot_accent())
-        water_canvas.figure.colorbar(mesh, ax=axes3, label='Intensity')
-        water_canvas.redraw()
+        self._water_canvas = water_canvas
+        self._water_axes = water_canvas.axes
         layout.addWidget(water_canvas, 3)
+        self._x_axis_combo.currentIndexChanged.connect(self._redraw_waterfall)
+        self._cmap_combo.currentIndexChanged.connect(self._redraw_waterfall)
+        self._redraw_waterfall()
         self._canvases = [trace_canvas, peak_canvas, water_canvas]
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
@@ -189,6 +206,39 @@ class LineScanDialog(QDialog):
         save.clicked.connect(self._save)
         buttons.addButton(save, QDialogButtonBox.ButtonRole.ActionRole)
         layout.addWidget(buttons)
+
+    def _redraw_waterfall(self) -> None:
+        axes = self._water_axes
+        canvas = self._water_canvas
+        if axes is None or canvas is None:
+            return
+        if self._water_colorbar is not None:
+            try:
+                self._water_colorbar.remove()
+            except Exception:
+                pass
+            self._water_colorbar = None
+        axes.clear()
+        profile = self._profile
+        distance = profile['distance']
+        axis = profile['axis']
+        distance_label = f"Distance ({profile.get('length_unit', 'nm')})"
+        axis_label = profile.get('axis_label') or 'Wavelength'
+        key = self._cmap_combo.currentData() or 'turbo'
+        cmap = 'viridis' if key == 'parula' else key
+        if self._x_axis_combo.currentData() == 'axis':
+            mesh = axes.pcolormesh(axis, distance, profile['profiles'],
+                                   shading='auto', cmap=cmap)
+            axes.set_xlabel(axis_label)
+            axes.set_ylabel(distance_label)
+        else:
+            mesh = axes.pcolormesh(distance, axis, profile['profiles'].T,
+                                   shading='auto', cmap=cmap)
+            axes.set_xlabel(distance_label)
+            axes.set_ylabel(axis_label)
+        axes.set_title('Spectral waterfall', color=plot_accent())
+        self._water_colorbar = canvas.figure.colorbar(mesh, ax=axes, label='Intensity')
+        canvas.redraw()
     def _save(self) -> None:
         from PyQt6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getSaveFileName(
