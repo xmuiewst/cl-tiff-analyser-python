@@ -23,6 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PCA denoise** uses a randomised top-k SVD instead of the full 112k x 1024 SVD:
   24 s -> 1.5 s (explained variance matches to 1e-13, max pixel difference 1/65535).
   / **PCA 降噪** 改用随机化 top-k SVD：24 s → 1.5 s（解释方差一致到 1e-13，像素最大差 1/65535）。
+- **Half-max FWHM** is vectorised as well: 345x326 4.5 s -> 2.1 s, 75x75 about 0.1 s;
+  results match the scalar loop exactly (max difference 0.0, also with smoothing).
+  / **half-max FWHM** 同样改为向量化：345×326 4.5 s → 2.1 s，75×75 约 0.1 s；与标量循环结果
+  逐位一致（最大差 0.0，带平滑时也一致）。
+- **Fixed overheads**: `denoise_statistics` is computed in chunks (1.8 s -> 1.3 s);
+  `intensity`, `band_ratio`, `centroid`, `peak_intensity` and `integrated_top` map
+  features no longer copy the whole cube to float64 (centroid ~0.95 s).
+  / **固定开销**：`denoise_statistics` 分块计算（1.8 s → 1.3 s）；`intensity`、`band_ratio`、
+  `centroid`、`peak_intensity`、`integrated_top` 不再整块复制为 float64（centroid 约 0.95 s）。
 - **Large TIFF reading** stacks the pages once instead of 1024 strided assignments
   and sums the intensity map directly in float64: 92 MB test stack 3.2 s -> 1.6 s.
   / **大 TIFF 读取** 改为一次堆叠而非 1024 次跨步写入，总强度直接 float64 求和：92 MB 数据 3.2 s → 1.6 s。

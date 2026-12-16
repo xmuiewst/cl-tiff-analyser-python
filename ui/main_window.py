@@ -881,7 +881,7 @@ class MainWindow(QMainWindow):
                 view.set_roi(bounds if bounds.valid else None)
             else:
                 view.set_roi(None)
-            values = self._working_cube().astype(np.float64).sum(axis=2)
+            values = self._working_cube().sum(axis=2, dtype=np.float64)
             low, high = self._band()
             caption = f'Band Intensity ({round(low)}-{round(high)} nm)'
             self._show_scalar(self.total_map, values, self.total_colormap,
@@ -913,7 +913,7 @@ class MainWindow(QMainWindow):
                                   'Composited Preview', '')
             self.total_map.title_label.setText('Composited Preview')
             return
-        self._show_scalar(self.total_map, self._working_cube().astype(np.float64).sum(axis=2),
+        self._show_scalar(self.total_map, self._working_cube().sum(axis=2, dtype=np.float64),
                           self.total_colormap, 'Layer not available in this file', 'counts')
     def _render_roi(self, refresh_spectrum: bool = True) -> None:
         if self.data is None or len(self.roi_points) != 2:

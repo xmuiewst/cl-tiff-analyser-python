@@ -219,7 +219,7 @@ def write_full_odemis_tiff(path, cube, wavelengths, survey=None, concurrent=None
     data = _normalise_cube(cube, warnings)
     rows, cols, bands = data.shape
     if preview is None:
-        band = data.astype(np.float64).sum(axis=2)
+        band = data.sum(axis=2, dtype=np.float64)
         peak = float(band.max()) if band.size else 0.0
         scaled = (band / peak * 255.0) if peak > 0 else band
         rgb = np.repeat(scaled.astype(np.uint8)[:, :, None], 3, axis=2)

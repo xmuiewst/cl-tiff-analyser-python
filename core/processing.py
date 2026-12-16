@@ -110,9 +110,21 @@ def apply_denoise(cube: np.ndarray, mode: str) -> tuple[np.ndarray, str, np.ndar
     return denoised, label, explained
 
 def denoise_statistics(original: np.ndarray, processed: np.ndarray) -> dict[str, float]:
-    delta = np.abs(processed.astype(np.float64) - original.astype(np.float64))
+    total = 0.0
+    count = 0
+    peak = 0.0
+    changed = 0
+    rows = original.shape[0]
+    step = max(1, int(8_000_000 // max(1, original.shape[1] * original.shape[2])))
+    for a in range(0, rows, step):
+        b = min(rows, a + step)
+        delta = np.abs(processed[a:b].astype(np.float64) - original[a:b].astype(np.float64))
+        total += float(delta.sum())
+        count += delta.size
+        peak = max(peak, float(delta.max()))
+        changed += int(np.count_nonzero(delta))
     return {
-        'mean_delta': float(delta.mean()),
-        'max_delta': float(delta.max()),
-        'changed_pct': float(100.0 * np.mean(delta > 0)),
+        'mean_delta': total / count if count else 0.0,
+        'max_delta': peak,
+        'changed_pct': 100.0 * changed / count if count else 0.0,
     }

@@ -383,7 +383,7 @@ CSV 和 OME-TIFF 不受影响——那是数据，不是图。
 
 ### 8.3 长任务进度
 
-逐像素拟合比较慢（但比之前快了约 8 倍）：75×75 的高斯 FWHM 约 1.4 秒，洛伦兹相当，half-max 只要 0.3 秒；345×326 的大图高斯/洛伦兹约 24–30 秒。
+逐像素拟合比较慢（但比之前快了约 8 倍）：75×75 的高斯 FWHM 约 1.4 秒，洛伦兹相当，half-max 约 0.1 秒；345×326 的大图高斯/洛伦兹约 24–30 秒，half-max 约 2 秒。
 
 选 `Gaussian` 或 `Lorentzian` 时弹出进度对话框：
 
@@ -997,7 +997,7 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 
 ### Notes
 
-- Per-pixel fitting runs in a batched, multi-threaded pass: a Gaussian FWHM map over 75x75 takes about 1.4 s (345x326 about 30 s). Half-max is single-threaded, about 0.3 s for 75x75 and 4.5 s for 345x326; use it for a quick look.
+- Per-pixel fitting runs in a batched, multi-threaded pass: a Gaussian FWHM map over 75x75 takes about 1.4 s (345x326 about 30 s). Half-max is vectorised too, about 0.1 s for 75x75 and 2 s for 345x326; use it for a quick look.
 - Fitting is pure numpy (closed-form linear solve plus coordinate descent) rather than a scipy optimiser, which keeps it fast and avoids the native crashes seen with the conda MKL build of numpy.
 - Angle-resolved files carry no wavelength calibration, so the channel index is used and labelled as such. No wavelength axis is ever invented.
 

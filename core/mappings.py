@@ -60,31 +60,46 @@ def half_max_width(x: np.ndarray, y: np.ndarray) -> float:
     width = right_cross - left_cross
     return float(width) if np.isfinite(width) and width > 0 else 0.0
 
+def batch_half_max_width(x: np.ndarray, Y: np.ndarray) -> np.ndarray:
+    x = np.asarray(x, dtype=np.float64)
+    Y = np.asarray(Y, dtype=np.float64)
+    if Y.ndim == 1:
+        Y = Y[None, :]
+    N, K = Y.shape
+    if K < 3:
+        return np.zeros(N, dtype=float)
+    ar = np.arange(N)
+    peak_index = np.argmax(Y, axis=1)
+    peak_value = Y[ar, peak_index]
+    floor = np.percentile(Y, 5, axis=1)
+    half = floor + 0.5 * (peak_value - floor)
+    above = Y > half[:, None]
+    idx = np.arange(K)[None, :]
+    not_above = ~above
+    cand_left = np.where(not_above & (idx <= peak_index[:, None]), idx, -1)
+    left = np.maximum(cand_left.max(axis=1), 0)
+    cand_right = np.where(not_above & (idx >= peak_index[:, None]), idx, K)
+    right = np.minimum(cand_right.min(axis=1), K - 1)
+    bad = (peak_value <= half) | ((left == 0) & above[:, 0]) | ((right == K - 1) & above[:, K - 1])
+    l0 = left
+    l1 = np.minimum(left + 1, K - 1)
+    y_l0 = Y[ar, l0]
+    y_l1 = Y[ar, l1]
+    den_l = y_l1 - y_l0
+    frac_l = (half - y_l0) / np.where(den_l != 0, den_l, 1.0)
+    left_cross = np.where(den_l != 0, x[l0] + frac_l * (x[l1] - x[l0]), x[l1])
+    r1 = right
+    r0 = np.maximum(right - 1, 0)
+    y_r0 = Y[ar, r0]
+    y_r1 = Y[ar, r1]
+    den_r = y_r1 - y_r0
+    frac_r = (half - y_r0) / np.where(den_r != 0, den_r, 1.0)
+    right_cross = np.where(den_r != 0, x[r0] + frac_r * (x[r1] - x[r0]), x[r1])
+    width = right_cross - left_cross
+    return np.where(bad | ~np.isfinite(width) | (width <= 0), 0.0, width)
+
 class OperationCancelled(Exception):
     pass
-
-def _per_pixel(x: np.ndarray, cube: np.ndarray,
-               compute: Callable[[np.ndarray], float],
-               smooth_window: int = 1,
-               progress: Callable[[int, int], bool] | None = None) -> np.ndarray:
-    rows, cols, _ = cube.shape
-    out = np.zeros((rows, cols), dtype=float)
-    kernel = None
-    if smooth_window and smooth_window > 1:
-        size = int(smooth_window)
-        if size % 2 == 0:
-            size += 1
-        kernel = np.hanning(size)
-        kernel = kernel / kernel.sum()
-    for i in range(rows):
-        for j in range(cols):
-            spectrum = cube[i, j, :].astype(np.float64)
-            if kernel is not None:
-                spectrum = np.convolve(spectrum, kernel, mode='same')
-            out[i, j] = compute(spectrum)
-        if progress is not None and progress(i + 1, rows):
-            raise OperationCancelled('Mapping cancelled by user')
-    return out
 
 
 def _smooth_block(Y: np.ndarray, kernel: np.ndarray) -> np.ndarray:
@@ -96,6 +111,36 @@ def _smooth_block(Y: np.ndarray, kernel: np.ndarray) -> np.ndarray:
         out += kernel[k] * pad[:, k:k + width]
     return out
 
+def _smoothing_kernel(smooth_window: int):
+    if not smooth_window or smooth_window <= 1:
+        return None
+    size = int(smooth_window)
+    if size % 2 == 0:
+        size += 1
+    kernel = np.hanning(size)
+    return kernel / kernel.sum()
+
+def _batch_half_max_map(x: np.ndarray, cube: np.ndarray, smooth_window: int = 1,
+                        progress: Callable[[int, int], bool] | None = None) -> np.ndarray:
+    rows, cols, bands = cube.shape
+    out = np.zeros((rows, cols), dtype=float)
+    if bands < 3 or rows == 0 or cols == 0:
+        return out
+    kernel = _smoothing_kernel(smooth_window)
+    total = rows * cols
+    flat = cube.reshape(total, bands)
+    chunk = 8192
+    out_flat = np.zeros(total, dtype=float)
+    for a in range(0, total, chunk):
+        b = min(total, a + chunk)
+        block = flat[a:b].astype(np.float64)
+        if kernel is not None:
+            block = _smooth_block(block, kernel)
+        out_flat[a:b] = batch_half_max_width(x, block)
+        if progress is not None and progress(min(rows, b // cols), rows):
+            raise OperationCancelled('Mapping cancelled by user')
+    return out_flat.reshape(rows, cols)
+
 def _batch_fit_map(x: np.ndarray, cube: np.ndarray, model: str, field: str,
                    smooth_window: int = 1,
                    progress: Callable[[int, int], bool] | None = None) -> np.ndarray:
@@ -103,13 +148,7 @@ def _batch_fit_map(x: np.ndarray, cube: np.ndarray, model: str, field: str,
     out = np.zeros((rows, cols), dtype=float)
     if bands < 8 or rows == 0 or cols == 0:
         return out
-    kernel = None
-    if smooth_window and smooth_window > 1:
-        size = int(smooth_window)
-        if size % 2 == 0:
-            size += 1
-        kernel = np.hanning(size)
-        kernel = kernel / kernel.sum()
+    kernel = _smoothing_kernel(smooth_window)
     total = rows * cols
     flat = cube.reshape(total, bands)
     chunk = 512
@@ -174,11 +213,11 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
             else:
                 values = np.zeros(cube.shape[:2], dtype=np.float64)
         else:
-            values = cube[:, :, in_band].astype(np.float64).sum(axis=2)
+            values = cube[:, :, in_band].sum(axis=2, dtype=np.float64)
         return values, MappingInfo('intensity',
                                    f'Band Intensity ({round(low)}-{round(high)} nm)', 'counts')
     if mode == 'integrated_top':
-        values = cube.astype(np.float64).sum(axis=2)
+        values = cube.sum(axis=2, dtype=np.float64)
         return values, MappingInfo('integrated', 'Integrated Counts (full band)', 'counts')
     if mode == 'band_ratio':
         if ratio_bands is None:
@@ -195,8 +234,8 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
             sum_a = (cumsum[:, :, ia[-1] + 1] - cumsum[:, :, ia[0]]) if ia.size else 0.0
             sum_b = (cumsum[:, :, ib[-1] + 1] - cumsum[:, :, ib[0]]) if ib.size else 0.0
         else:
-            sum_a = cube[:, :, mask_a].astype(np.float64).sum(axis=2)
-            sum_b = cube[:, :, mask_b].astype(np.float64).sum(axis=2)
+            sum_a = cube[:, :, mask_a].sum(axis=2, dtype=np.float64)
+            sum_b = cube[:, :, mask_b].sum(axis=2, dtype=np.float64)
         with np.errstate(divide='ignore', invalid='ignore'):
             values = np.where(sum_b > 0, sum_a / sum_b, 0.0)
         return values, MappingInfo('ratio',
@@ -208,20 +247,24 @@ def compute_mapping(data, mode: str, band: tuple[float, float] | None = None,
         return values, MappingInfo('peak_wl', 'Peak Wavelength', 'nm',
                                    float(x.min()), float(x.max()))
     if mode == 'peak_intensity':
-        values = cube.astype(np.float64).max(axis=2)
+        values = cube.max(axis=2).astype(np.float64)
         return values, MappingInfo('peak_intensity', 'Peak Intensity', 'counts')
     if mode == 'centroid':
-        weights = cube.astype(np.float64)
-        total = weights.sum(axis=2)
-        weighted = (weights * x).sum(axis=2)
+        rows, cols, bands = cube.shape
+        total = cube.sum(axis=2, dtype=np.float64)
+        weighted = np.zeros((rows, cols), dtype=np.float64)
+        step = max(1, int(4_000_000 // max(1, cols * bands)))
+        for a in range(0, rows, step):
+            b = min(rows, a + step)
+            block = cube[a:b].astype(np.float64)
+            weighted[a:b] = (block * x).sum(axis=2)
         with np.errstate(divide='ignore', invalid='ignore'):
             values = np.where(total > 0, weighted / total, 0.0)
         return values, MappingInfo('centroid', 'Spectral Centroid', 'nm',
                                    float(x.min()), float(x.max()))
     if mode in ('fwhm', 'fwhm_gauss', 'fwhm_lorentz'):
         if mode == 'fwhm':
-            values = _per_pixel(x, cube, lambda s: half_max_width(x, s),
-                                smooth_window, progress)
+            values = _batch_half_max_map(x, cube, smooth_window, progress)
             return values, MappingInfo('fwhm', 'FWHM (half-maximum)', 'nm')
         model = 'gaussian' if mode == 'fwhm_gauss' else 'lorentzian'
         values = _batch_fit_map(x, cube, model, 'width', smooth_window, progress)

@@ -56,7 +56,7 @@ class OdemisData:
         mask = (self.wavelengths >= low) & (self.wavelengths <= high)
         if not mask.any():
             mask = np.ones_like(self.wavelengths, dtype=bool)
-        return self.spectral_cube[:, :, mask].astype(np.float64).sum(axis=2)
+        return self.spectral_cube[:, :, mask].sum(axis=2, dtype=np.float64)
 
 def _lower_name(info: Any) -> str:
     name = getattr(info, 'name', '') or ''
