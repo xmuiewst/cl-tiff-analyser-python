@@ -207,6 +207,8 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 
 - 菜单：MCP For AI → What is MCP for AI? 弹出说明与配置（一键复制）；Copy MCP client configuration 直接复制 JSON
 - 约定：坐标 1-based；roi=[row_start, col_start, row_end, col_end]（含端点）；band=[low, high] nm
+- 输出文件：compute_mapping → `output_png` / `output_npy`；get_spectrum → `output_csv` / `output_png`（光谱图）；fit_spectrum → `output_png`（拟合曲线 + 分量曲线 + 逐峰标签，ROI 模式带 min-max 带）；export_ome_tiff → OME-TIFF
+- 例：`python mcp_server.py --call fit_spectrum '{"path":"scan.ome.tiff","roi":[10,10,40,40],"model":"gaussian","output_png":"fit.png"}'`
 - 本地调试：python mcp_server.py --list / --call read_tiff "{...}"
 - **Agent Skill**：[cl-tiff-analyser-skill](https://github.com/xmuiewst/cl-tiff-analyser-skill)（SKILL.md：何时用、约定、流程、坑）
 
@@ -384,6 +386,8 @@ A headless MCP server (stdio JSON-RPC) is built in:
 
 - Menu: MCP For AI → What is MCP for AI? (explanation + copyable config), Copy MCP client configuration
 - Conventions: 1-based coordinates; roi=[row_start, col_start, row_end, col_end] inclusive; band=[low, high] nm
+- File outputs: compute_mapping → `output_png` / `output_npy`; get_spectrum → `output_csv` / `output_png` (spectrum figure); fit_spectrum → `output_png` (fit curve + components + per-peak labels, min-max band on ROI); export_ome_tiff → OME-TIFF
+- Example: `python mcp_server.py --call fit_spectrum '{"path":"scan.ome.tiff","roi":[10,10,40,40],"model":"gaussian","output_png":"fit.png"}'`
 - Local debugging: python mcp_server.py --list / --call read_tiff "{...}"
 - **Agent Skill**: [cl-tiff-analyser-skill](https://github.com/xmuiewst/cl-tiff-analyser-skill) (SKILL.md: when to use, conventions, workflows, pitfalls)
 
