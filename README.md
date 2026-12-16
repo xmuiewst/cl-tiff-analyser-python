@@ -562,6 +562,8 @@ write_cropped_tiff('roi.tif', data.spectral_cube[10:40, 10:40], data.wavelengths
 
 本地调试：`python mcp_server.py --list`；`python mcp_server.py --call read_tiff "{\"path\":\"scan.ome.tiff\"}"`。
 
+安装版（Windows）直接跑 `CL-Analyser.exe --mcp`，不需要 Python 环境：把 MCP 客户端的 `command` 设为安装目录里的 `CL-Analyser.exe`，`args` 设为 `["--mcp"]`。
+
 MCP 客户端配置示例：
 
 ```json
@@ -1070,6 +1072,8 @@ Run: `python mcp_server.py` (launched by the MCP client; JSON-RPC on stdin/stdou
 | `get_preset` | current map export preset |
 
 Local debugging: `python mcp_server.py --list`; `python mcp_server.py --call read_tiff "{\"path\":\"scan.ome.tiff\"}"`.
+
+The installed Windows build serves MCP directly: run `CL-Analyser.exe --mcp` (no Python needed) — point the MCP client's `command` at the installed `CL-Analyser.exe` with `args: ["--mcp"]`.
 
 MCP client configuration:
 

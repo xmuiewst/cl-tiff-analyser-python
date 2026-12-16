@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added / 新增
 
-- **Headless MCP server (`mcp_server.py`)**: a stdio JSON-RPC Model Context Protocol server
+- **Headless MCP server (`mcp_server.py`) + `CL-Analyser.exe --mcp`**: a stdio JSON-RPC Model Context Protocol server
   that exposes the core headlessly - no Qt, no extra dependency. Tools: `read_tiff`,
   `compute_mapping` (with optional PNG / npy output), `get_spectrum`, `fit_spectrum`,
   `fit_trend`, `denoise`, `export_ome_tiff`, `get_preset`. `--list` and `--call` help
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   / **无界面 MCP 服务器（`mcp_server.py`）**：stdio JSON-RPC 的 Model Context Protocol 服务器，
   直接把 core 能力暴露出去——不依赖 Qt，也不需要额外装包。工具：`read_tiff`、`compute_mapping`
   （可输出 PNG / npy）、`get_spectrum`、`fit_spectrum`、`fit_trend`、`denoise`、`export_ome_tiff`、
-  `get_preset`；`--list` / `--call` 便于本地调试。
+  `get_preset`；`--list` / `--call` 便于本地调试。安装版用 `CL-Analyser.exe --mcp` 即可直接跑 MCP（无需 Python 环境）。
 
 ## [5.20.0] - 2026-12-17
 **中文** · **English**
