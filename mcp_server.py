@@ -25,7 +25,7 @@ from core.reader import read_odemis_tiff
 from core.spectrum_labels import (PALETTE, PLATE_ALPHA, label_height_units,
                                   peak_label_anchors)
 from core.trends import fit_by_kind
-from core.writer import write_cropped_tiff
+from core.writer import write_full_odemis_tiff
 
 SERVER_NAME = 'cl-tiff-analyser'
 PROTOCOL_VERSION = '2025-03-26'
@@ -604,7 +604,9 @@ def tool_denoise(path, mode='pca4'):
 
 
 @tool('export_ome_tiff',
-      'Write the spectral cube (optionally an ROI crop) as a cropped OME-TIFF.',
+      'Write an ODEMIS-compatible OME-TIFF keeping the preview, SEM survey and concurrent '
+      'layers (same as the GUI export). With roi the spectrum is zeroed outside the ROI - '
+      'the SEM layers and the original geometry stay intact.',
       {'path': PATH_PROP,
        'output': {'type': 'string'},
        'roi': ROI_PROP,
@@ -614,15 +616,36 @@ def tool_denoise(path, mode='pca4'):
 def tool_export_ome_tiff(path, output, roi=None, denoise='off'):
     data = _load(path)
     cube = _cube_for(data, denoise)
-    sub, _bounds = _roi_cube(cube, roi)
     out = Path(output).expanduser()
     out.parent.mkdir(parents=True, exist_ok=True)
-    pixel = float(data.pixel_size_um) if data.pixel_size_um and data.pixel_size_um > 0 else 0.02
-    summary = write_cropped_tiff(out, sub, data.wavelengths, pixel_size_um=pixel)
+    bounds = None
+    if roi is not None:
+        _sub, bounds = _roi_cube(cube, roi)
+        masked = np.zeros_like(cube)
+        masked[bounds.row_start - 1:bounds.row_end,
+               bounds.col_start - 1:bounds.col_end, :] = cube[
+                   bounds.row_start - 1:bounds.row_end,
+                   bounds.col_start - 1:bounds.col_end, :]
+        cube = masked
+    summary = write_full_odemis_tiff(
+        out, cube, data.wavelengths,
+        survey=data.survey_map,
+        concurrent=data.concurrent_map,
+        preview=data.preview_image,
+        pixel_size_um=data.pixel_size_um,
+        acquisition_date=data.acquisition_date,
+        instrument_xml=data.instrument_xml,
+        extra_settings=data.extra_settings,
+        geometry=data.layer_geometry)
     return {
         'output': str(out),
         'pages': int(summary.pages),
         'size_bytes': int(summary.size_bytes),
+        'layers': {'survey': data.survey_map is not None,
+                   'concurrent': data.concurrent_map is not None,
+                   'preview': data.preview_image is not None},
+        'roi': None if bounds is None else [int(bounds.row_start), int(bounds.col_start),
+                                             int(bounds.row_end), int(bounds.col_end)],
         'warnings': list(summary.warnings),
     }
 

@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **MCP For AI mentions the Agent Skill**: the dialog lists the skill repository
   (https://github.com/xmuiewst/cl-tiff-analyser-skill) and the menu has `Agent Skill on GitHub`.
   / **MCP For AI 加上 Skill 仓库**：说明窗口写出 skill 仓库地址，菜单多一项 `Agent Skill on GitHub`。
+- **MCP `export_ome_tiff` keeps the SEM layers**: it now writes with the full writer (`preview`,
+  SEM survey, concurrent layers, instrument metadata and per-layer geometry) instead of a
+  layer-less cropped stack - the same as the GUI export. With `roi` the spectrum is zeroed
+  outside the ROI (full grid kept, SEM layers intact, ODEMIS shows the map in place); the
+  result also reports which layers were written.
+  / **MCP `export_ome_tiff` 保留 SEM 各层**：改用完整 writer（preview、SEM survey、concurrent 层、
+  仪器元数据与各层几何），不再只写一个无层的裁剪栈——与 GUI 导出一致。带 `roi` 时 ROI 外光谱置 0
+  （保持原网格与 SEM 层，ODEMIS 就地显示）；返回值也报告写了哪些层。
 
 ## [5.22.0] - 2026-12-17
 **中文** · **English**

@@ -202,7 +202,7 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 | fit_spectrum | 多峰高斯/洛伦兹拟合；可选拟合图 PNG（`output_png`，带拟合曲线与峰值标签） |
 | fit_trend | Varshni / Arrhenius / Linear / Quadratic / Power |
 | denoise | SG / PCA 降噪统计 |
-| export_ome_tiff | 裁剪导出 ODEMIS 兼容 OME-TIFF |
+| export_ome_tiff | 导出 ODEMIS 兼容 OME-TIFF（保留 preview / SEM survey / concurrent 各层与原始几何；带 roi 时 ROI 外光谱置 0，与 GUI 的 ROI 导出一致） |
 | get_preset | 当前地图导出预设 |
 
 - 菜单：MCP For AI → What is MCP for AI? 弹出说明与配置（一键复制，含 skill 仓库链接）；Copy MCP client configuration 直接复制 JSON；Agent Skill on GitHub 打开 skill 仓库
@@ -381,7 +381,7 @@ A headless MCP server (stdio JSON-RPC) is built in:
 | fit_spectrum | multi-peak Gaussian / Lorentzian fit; optional fitted-spectrum PNG (`output_png`, fit curve + peak labels) |
 | fit_trend | Varshni / Arrhenius / Linear / Quadratic / Power |
 | denoise | SG / PCA denoise statistics |
-| export_ome_tiff | cropped ODEMIS-compatible OME-TIFF |
+| export_ome_tiff | ODEMIS-compatible OME-TIFF keeping the preview / SEM survey / concurrent layers and original geometry; with roi the spectrum is zeroed outside the ROI (same as the GUI ROI export) |
 | get_preset | current map export preset |
 
 - Menu: MCP For AI → What is MCP for AI? (explanation + copyable config, with the skill repo link), Copy MCP client configuration, Agent Skill on GitHub (opens the skill repo)
