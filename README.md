@@ -85,7 +85,7 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 - **右列**四组：
   - **Visualization Options**：Display Mode、Display range total / ROI（直方图滑条）、Wavelength band（光谱滑条）、Colour axis、Select ROI + ROI 状态
   - **Mapping**：7 个映射按钮 + **FWHM 下拉**（在 R2 右侧）
-  - **Measurement**：Measure / Clear all / Reset label positions + 标尺列表
+  - **Measurement**：已画标尺的汇总列表（点选标尺：拖线移动、拖数字改位置，Ctrl+R 旋转 90°，Delete 删除；每行可删）
   - **Analysis**：**Smoothing、Denoise**、分析下拉 + Open、分析导出下拉 + Export、当前像素指标
 - **状态栏**：操作反馈、警告、处理统计
 - **主题**：View → Theme：Dark / Light / Follow system
@@ -142,7 +142,7 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 - **光谱瀑布图**：Waterfall X axis 可选 Distance / Wavelength（另一项自动变纵轴），Colour axis 可选 Turbo / Viridis / Parula / Jet / Gray / Hot / Bone；Save figure... 一次导出三张图，仍受地图 **Image Preset** 控制
 - ROI 图上拖会自动换算成全图坐标
 
-**测量**：在主图或 ROI 图上按住拖动 → 添加一条标尺（颜色轮换、中点标距离）；Measurement 里可逐条删除、Clear all、Reset label positions；按 PhysicalSizeX 换算 nm，缺标定显示 px。
+**测量**：在 Measure 模式下按住拖动 → 添加一条标尺（颜色轮换、中点标距离）。点击标尺的线或数字可**选中**它（高亮描边）；拖线整体移动标尺（整数像素、不出图），拖数字只移动文字；选中后 **Ctrl+R** 让数字旋转 90°（0→90→180→270），**Delete / Backspace** 删除标尺（Measurement 列表每行也有删除按钮）；旋转与偏移都会画进导出的图。按 PhysicalSizeX 换算 nm，缺标定显示 px。
 
 **显示范围滑条**（直方图，ODEMIS 风格）：背景是当前映射值的 64 档直方图，选中区高亮；下方 Low/High；拖两端改范围，拖中间整体平移；数据域一变自动清空回整段。ROI 滑条复用缓存的 ROI 映射结果，只重新上色（约 4 ms/步）。
 
@@ -205,7 +205,7 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 | export_ome_tiff | 裁剪导出 ODEMIS 兼容 OME-TIFF |
 | get_preset | 当前地图导出预设 |
 
-- 菜单：MCP For AI → What is MCP for AI? 弹出说明与配置（一键复制）；Copy MCP client configuration 直接复制 JSON
+- 菜单：MCP For AI → What is MCP for AI? 弹出说明与配置（一键复制，含 skill 仓库链接）；Copy MCP client configuration 直接复制 JSON；Agent Skill on GitHub 打开 skill 仓库
 - 约定：坐标 1-based；roi=[row_start, col_start, row_end, col_end]（含端点）；band=[low, high] nm
 - 输出文件：compute_mapping → `output_png` / `output_npy`；get_spectrum → `output_csv` / `output_png`（光谱图）；fit_spectrum → `output_png`（拟合曲线 + 分量曲线 + 逐峰标签，ROI 模式带 min-max 带）；export_ome_tiff → OME-TIFF
 - 例：`python mcp_server.py --call fit_spectrum '{"path":"scan.ome.tiff","roi":[10,10,40,40],"model":"gaussian","output_png":"fit.png"}'`
@@ -337,7 +337,7 @@ Click a spectrum plot to toggle fitting (BIC picks the number of peaks; Gaussian
 
 - **ROI box**: drag, move, 8 resize handles, Enter to confirm, Esc to cancel; clicking outside without dragging keeps the box.
 - **Line scan**: press-drag-release on either map draws an **arrow** (head = end point) and opens the result window: intensity trace, peak/centroid drift, **spectral waterfall** with Waterfall X axis (Distance ↔ Wavelength swap) and Colour axis (Turbo / Viridis / Parula / Jet / Gray / Hot / Bone). Save figure... writes all three using the map Image Preset. ROI-map drags convert to full-image coordinates.
-- **Measure**: drag on either map to add a ruler (colour cycles, midpoint length), delete one by one or Clear all, Reset label positions; nm from PhysicalSizeX, px when missing.
+- **Measure**: in Measure mode drag on either map to add a ruler (colour cycles, midpoint length). Click a ruler line or label to **select** it (highlight halo); drag the line to move the whole ruler (integer pixels, stays inside the map), drag the label to move just the text; with a ruler selected **Ctrl+R** rotates the label by 90 degrees (0 -> 90 -> 180 -> 270) and **Delete / Backspace** removes it (each row in the Measurement list also has a delete button); rotation and offsets are drawn in exported figures. nm from PhysicalSizeX, px when missing.
 - **Display range sliders**: ODEMIS-style 64-bin histogram of the mapped values with the selected interval highlighted, Low / High below; drag ends to resize, drag the middle to slide; the range resets whenever the data domain changes; the ROI slider reuses the cached ROI map (about 4 ms per step).
 - **Wavelength band slider**: mean-spectrum preview, Low / High above, Center / Bandwidth below; drag ends or slide the middle; the preview follows smoothing / denoising.
 - **Colour axis**: Visible (380–780 nm true colour with UV/IR end ramps), Parula, Turbo, Jet, HSV, Gray, Hot, Bone; choosing Visible under another mapping switches that map to Peak WL and says so.
@@ -384,7 +384,7 @@ A headless MCP server (stdio JSON-RPC) is built in:
 | export_ome_tiff | cropped ODEMIS-compatible OME-TIFF |
 | get_preset | current map export preset |
 
-- Menu: MCP For AI → What is MCP for AI? (explanation + copyable config), Copy MCP client configuration
+- Menu: MCP For AI → What is MCP for AI? (explanation + copyable config, with the skill repo link), Copy MCP client configuration, Agent Skill on GitHub (opens the skill repo)
 - Conventions: 1-based coordinates; roi=[row_start, col_start, row_end, col_end] inclusive; band=[low, high] nm
 - File outputs: compute_mapping → `output_png` / `output_npy`; get_spectrum → `output_csv` / `output_png` (spectrum figure); fit_spectrum → `output_png` (fit curve + components + per-peak labels, min-max band on ROI); export_ome_tiff → OME-TIFF
 - Example: `python mcp_server.py --call fit_spectrum '{"path":"scan.ome.tiff","roi":[10,10,40,40],"model":"gaussian","output_png":"fit.png"}'`

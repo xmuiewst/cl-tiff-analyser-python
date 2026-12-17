@@ -132,7 +132,9 @@ class MainWindow(QMainWindow):
             'Point your MCP client (Claude Desktop, Cursor, DSH, ...) at the launch\n'
             'command below - the installed build needs no Python.\n\n'
             'Tools: read_tiff, compute_mapping, get_spectrum, fit_spectrum,\n'
-            'fit_trend, denoise, export_ome_tiff, get_preset.')
+            'fit_trend, denoise, export_ome_tiff, get_preset.\n\n'
+            'Agent Skill (SKILL.md for AI agents):\n'
+            'https://github.com/xmuiewst/cl-tiff-analyser-skill')
         box.setInformativeText(self._mcp_config_text())
         copy_button = box.addButton('Copy configuration', QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Close)
@@ -233,7 +235,8 @@ class MainWindow(QMainWindow):
             self.measure_list.addWidget(empty)
             self.measure_label.setText('Press Measure, then drag across a feature')
             return
-        self.measure_label.setText(f'{len(self.measures)} ruler(s) on the map')
+        self.measure_label.setText(
+            f'{len(self.measures)} ruler(s) - click one: drag by its line or label, Ctrl+R rotate, Del delete')
         for index, item in enumerate(self.measures):
             row = QWidget()
             row_layout = QHBoxLayout(row)
@@ -255,24 +258,77 @@ class MainWindow(QMainWindow):
             row_layout.addWidget(remove)
             self.measure_list.addWidget(row)
 
-    def _roi_local_measures(self) -> list:
+    def _roi_bounds(self):
         if self.data is None or len(self.roi_points) != 2:
-            return []
+            return None
         cube = self._working_cube()
         bounds = clamp_bounds(self.roi_points[0], self.roi_points[1],
                               cube.shape[0], cube.shape[1])
-        if not bounds.valid:
+        return bounds if bounds.valid else None
+
+    def _roi_local_measures(self) -> list:
+        bounds = self._roi_bounds()
+        if bounds is None:
             return []
         out = []
-        for item in self.measures:
+        for index, item in enumerate(self.measures):
             (r0, c0), (r1, c1) = item['start'], item['end']
             local = ((r0 - bounds.row_start + 1, c0 - bounds.col_start + 1),
                      (r1 - bounds.row_start + 1, c1 - bounds.col_start + 1))
             inside = all(1 <= r <= bounds.rows and 1 <= c <= bounds.cols
                          for r, c in local)
             if inside:
-                out.append({**item, 'start': local[0], 'end': local[1]})
+                out.append({**item, 'start': local[0], 'end': local[1], '_source': index})
         return out
+
+    def _measure_global_index(self, index: int, source: str = 'total'):
+        if source == 'roi':
+            local = self._roi_local_measures()
+            if 0 <= index < len(local):
+                return local[index].get('_source')
+            return None
+        return index if 0 <= index < len(self.measures) else None
+
+    def _measure_deleted(self, index: int, source: str = 'total') -> None:
+        gi = self._measure_global_index(index, source)
+        if gi is None:
+            return
+        self.measures.pop(gi)
+        self._refresh_measures()
+        self._status(f'Ruler deleted - {len(self.measures)} left')
+
+    def _measure_moved(self, index: int, r0: int, c0: int, r1: int, c1: int,
+                       source: str = 'total') -> None:
+        gi = self._measure_global_index(index, source)
+        if gi is None:
+            return
+        if source == 'roi':
+            bounds = self._roi_bounds()
+            if bounds is None:
+                return
+            r0 = bounds.row_start + int(r0) - 1
+            c0 = bounds.col_start + int(c0) - 1
+            r1 = bounds.row_start + int(r1) - 1
+            c1 = bounds.col_start + int(c1) - 1
+        self.measures[gi]['start'] = (int(r0), int(c0))
+        self.measures[gi]['end'] = (int(r1), int(c1))
+        self._refresh_measures()
+
+    def _measure_rotated(self, index: int, delta: int, source: str = 'total') -> None:
+        gi = self._measure_global_index(index, source)
+        if gi is None:
+            return
+        item = self.measures[gi]
+        item['label_rotation'] = (int(item.get('label_rotation', 0) or 0) + int(delta)) % 360
+        self._refresh_measures()
+
+    def _measure_label_moved(self, index: int, dx: float, dy: float,
+                             source: str = 'total') -> None:
+        gi = self._measure_global_index(index, source)
+        if gi is None:
+            return
+        self.measures[gi]['label_offset'] = (float(dx), float(dy))
+        self._refresh_measures()
 
     def _remove_measure(self, index: int) -> None:
         if 0 <= index < len(self.measures):
@@ -523,6 +579,10 @@ class MainWindow(QMainWindow):
         mcp_copy = QAction('Copy MCP client configuration', self)
         mcp_copy.triggered.connect(self._copy_mcp_config)
         mcp_menu.addAction(mcp_copy)
+        mcp_skill = QAction('Agent Skill on GitHub', self)
+        mcp_skill.triggered.connect(
+            lambda: self._open_url('https://github.com/xmuiewst/cl-tiff-analyser-skill'))
+        mcp_menu.addAction(mcp_skill)
 
     def _apply_theme(self, name: str) -> None:
         theme.set_theme(name)
@@ -659,19 +719,6 @@ class MainWindow(QMainWindow):
         self.measure_list = QVBoxLayout()
         self.measure_list.setSpacing(3)
         measure_layout.addLayout(self.measure_list)
-        button_row = QHBoxLayout()
-        measure_button = QPushButton('Measure')
-        measure_button.clicked.connect(self._start_measure)
-        button_row.addWidget(measure_button)
-        clear_button = QPushButton('Clear all')
-        clear_button.clicked.connect(self._clear_measures)
-        button_row.addWidget(clear_button)
-        measure_layout.addLayout(button_row)
-        labels_button = QPushButton('Reset label positions')
-        labels_button.setToolTip(
-            'Put every ruler label back beside its line, undoing any dragging.')
-        labels_button.clicked.connect(self._reset_label_positions)
-        measure_layout.addWidget(labels_button)
         column.addWidget(measure_box)
         analysis_box = QGroupBox('Analysis')
         analysis_layout = QVBoxLayout(analysis_box)
@@ -731,6 +778,13 @@ class MainWindow(QMainWindow):
             lambda a, b, c, d: self._measure_completed(a, b, c, d, 'total'))
         self.roi_map.measureCompleted.connect(
             lambda a, b, c, d: self._measure_completed(a, b, c, d, 'roi'))
+        for view, source in ((self.total_map.view, 'total'), (self.roi_map.view, 'roi')):
+            view.measureDeleted.connect(lambda i, s=source: self._measure_deleted(i, s))
+            view.measureMoved.connect(
+                lambda i, r0, c0, r1, c1, s=source: self._measure_moved(i, r0, c0, r1, c1, s))
+            view.measureRotated.connect(lambda i, d, s=source: self._measure_rotated(i, d, s))
+            view.measureLabelMoved.connect(
+                lambda i, dx, dy, s=source: self._measure_label_moved(i, dx, dy, s))
         self.total_spectrum.activated.connect(
             lambda: self._set_selected_area('total_spectrum'))
         self.roi_spectrum.activated.connect(
@@ -1716,6 +1770,7 @@ class MainWindow(QMainWindow):
                 axes.text(label_x, label_y, label,
                           color=line, fontsize=size, fontweight=weight,
                           fontfamily=family, ha='center', va='bottom',
+                          rotation=float(item.get('label_rotation', 0) or 0),
                           zorder=17,
                           bbox=(dict(boxstyle='round,pad=0.25',
                                      facecolor=font_backdrop, edgecolor='none',

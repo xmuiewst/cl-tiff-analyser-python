@@ -6,7 +6,7 @@ import threading
 import traceback
 from pathlib import Path
 
-APP_VERSION = '5.22'
+APP_VERSION = '5.23'
 
 if '--mcp' in sys.argv:
     if os.name == 'nt':

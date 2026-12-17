@@ -63,6 +63,11 @@ class ImageView(QWidget):
     roiConfirmed = pyqtSignal(int, int, int, int)
     roiCancelled = pyqtSignal()
     lineScanCompleted = pyqtSignal(int, int, int, int)
+    measureSelected = pyqtSignal(int)
+    measureDeleted = pyqtSignal(int)
+    measureMoved = pyqtSignal(int, int, int, int, int)
+    measureRotated = pyqtSignal(int, int)
+    measureLabelMoved = pyqtSignal(int, float, float)
     activated = pyqtSignal()
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -90,6 +95,8 @@ class ImageView(QWidget):
         self._drag_current = None
         self._label_drag = None
         self._label_hits: list = []
+        self._selected_measure = None
+        self._measure_drag = None
         self._scale_bar = None
         self._pixel_um = 0.0
         self._label = QLabel()
@@ -143,6 +150,8 @@ class ImageView(QWidget):
         self._roi_before_drag = None
         self._scan_line = None
         self._measures = []
+        self._selected_measure = None
+        self._measure_drag = None
         self._drag_start = None
         self._drag_current = None
         self._label.clear()
@@ -331,6 +340,8 @@ class ImageView(QWidget):
 
     def set_measures(self, items) -> None:
         self._measures = list(items)
+        if self._selected_measure is not None and self._selected_measure >= len(self._measures):
+            self._selected_measure = None
         self._redraw()
 
     def set_measure(self, start=None, end=None, label: str = '') -> None:
@@ -447,10 +458,19 @@ class ImageView(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(int(p0.x() - 4), int(p0.y() - 4), 8, 8)
         def draw_measure(start, end, label, colour, label_offset=None,
-                         index=None, alpha=255):
+                         index=None, alpha=255, rotation=0, selected=False):
             p0 = to_screen(start[0], start[1])
             p1 = to_screen(end[0], end[1])
             colour.setAlpha(alpha)
+            if selected:
+                halo = QPen(QColor(colour.red(), colour.green(), colour.blue(), 90))
+                halo.setWidth(6)
+                painter.setPen(halo)
+                if start != end:
+                    painter.drawLine(int(p0.x()), int(p0.y()), int(p1.x()), int(p1.y()))
+                for point in {start, end}:
+                    centre = to_screen(point[0], point[1])
+                    painter.drawEllipse(int(centre.x() - 6), int(centre.y() - 6), 12, 12)
             pen = QPen(colour)
             pen.setWidth(2)
             painter.setPen(pen)
@@ -464,21 +484,33 @@ class ImageView(QWidget):
                 scale = max(0.05, abs(self._scale))
                 mid = QPointF((p0.x() + p1.x()) / 2 + offset[0] * scale,
                               (p0.y() + p1.y()) / 2 + offset[1] * scale)
-                painter.setPen(QPen(colour))
                 metrics = painter.fontMetrics()
-                half = metrics.horizontalAdvance(label) / 2.0
-                base = QPointF(mid.x() - half, mid.y() + metrics.descent())
-                painter.drawText(base, label)
+                text_w = metrics.horizontalAdvance(label)
+                text_h = metrics.height()
+                painter.save()
+                painter.translate(mid)
+                if rotation:
+                    painter.rotate(rotation)
+                if selected:
+                    painter.setPen(QPen(colour))
+                    painter.setBrush(QColor(colour.red(), colour.green(), colour.blue(), 60))
+                    painter.drawRoundedRect(QRectF(-text_w / 2.0 - 3, -text_h / 2.0 - 2,
+                                                   text_w + 6, text_h + 4), 3, 3)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(colour))
+                painter.drawText(QPointF(-text_w / 2.0, metrics.descent()), label)
+                painter.restore()
                 if index is not None:
-                    self._label_hits.append(
-                        (index, QPointF(mid.x(), mid.y()),
-                         metrics.boundingRect(label)))
+                    self._label_hits.append((index, QPointF(mid.x(), mid.y()),
+                                             text_w / 2.0, text_h, rotation))
 
         self._label_hits.clear()
         for index, item in enumerate(self._measures):
             draw_measure(item['start'], item['end'], item.get('label', ''),
                          QColor(item.get('color', '#06d6a0')),
-                         item.get('label_offset'), index)
+                         item.get('label_offset'), index,
+                         rotation=int(item.get('label_rotation', 0) or 0),
+                         selected=(index == self._selected_measure))
         if self._drag_start is not None and self._drag_current is not None:
             if self._pick_mode == 'linescan':
                 p0 = to_screen(self._drag_start[0], self._drag_start[1])
@@ -551,10 +583,23 @@ class ImageView(QWidget):
         if self._pick_mode == 'measure':
             hit = self._label_at(event.position())
             if hit is not None:
+                self.setFocus(Qt.FocusReason.MouseFocusReason)
+                self._select_measure(hit)
                 self._label_drag = {'index': hit,
                                     'origin': event.position(),
                                     'offset': self._measures[hit].get('label_offset') or (2.0, -1.5)}
+                self._redraw()
                 return
+            line_hit = self._measure_hit_at(event.position())
+            if line_hit is not None:
+                self.setFocus(Qt.FocusReason.MouseFocusReason)
+                self._select_measure(line_hit)
+                item = self._measures[line_hit]
+                self._measure_drag = {'index': line_hit, 'origin': event.position(),
+                                      'start': item['start'], 'end': item['end']}
+                self._redraw()
+                return
+            self._select_measure(None)
             point = self._image_point(event)
             if point is None:
                 return
@@ -633,14 +678,41 @@ class ImageView(QWidget):
         painter.drawText(QPointF((x0 + x1) / 2 - half, base_y), label)
 
     def _label_at(self, position):
-        for index, centre, rect in self._label_hits:
-            width = rect.width()
-            height = max(rect.height(), 12)
+        for index, centre, half_w, height, rotation in self._label_hits:
             dx = position.x() - centre.x()
             dy = position.y() - centre.y()
-            if -3 <= dx <= width + 3 and -height - 3 <= dy <= 3:
+            if rotation:
+                angle = math.radians(-rotation)
+                dx, dy = (dx * math.cos(angle) - dy * math.sin(angle),
+                          dx * math.sin(angle) + dy * math.cos(angle))
+            if abs(dx) <= half_w + 4 and abs(dy) <= max(height, 12) / 2.0 + 4:
                 return index
         return None
+
+    def _measure_hit_at(self, position):
+        if self._scale <= 0:
+            return None
+        px, py = position.x(), position.y()
+        for index in range(len(self._measures) - 1, -1, -1):
+            item = self._measures[index]
+            (r0, c0), (r1, c1) = item['start'], item['end']
+            p0 = self._image_to_screen(c0 - 0.5, r0 - 0.5)
+            p1 = self._image_to_screen(c1 - 0.5, r1 - 0.5)
+            dx, dy = p1.x() - p0.x(), p1.y() - p0.y()
+            length2 = dx * dx + dy * dy
+            if length2 < 1e-6:
+                t = 0.0
+            else:
+                t = max(0.0, min(1.0, ((px - p0.x()) * dx + (py - p0.y()) * dy) / length2))
+            cx, cy = p0.x() + t * dx, p0.y() + t * dy
+            if math.hypot(px - cx, py - cy) <= 6.0:
+                return index
+        return None
+
+    def _select_measure(self, index) -> None:
+        if self._selected_measure != index:
+            self._selected_measure = index
+            self.measureSelected.emit(-1 if index is None else index)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._roi_drag_mode is not None:
@@ -657,6 +729,21 @@ class ImageView(QWidget):
             scale = max(0.05, abs(self._scale))
             self._measures[self._label_drag['index']]['label_offset'] = (
                 base[0] + delta.x() / scale, base[1] + delta.y() / scale)
+            self._redraw()
+            return
+        if self._measure_drag is not None:
+            delta = event.position() - self._measure_drag['origin']
+            scale = max(0.05, abs(self._scale))
+            d_col = int(round(delta.x() / scale))
+            d_row = int(round(delta.y() / scale))
+            start = self._measure_drag['start']
+            end = self._measure_drag['end']
+            rows, cols = self._shape
+            d_row = max(1 - min(start[0], end[0]), min(rows - max(start[0], end[0]), d_row))
+            d_col = max(1 - min(start[1], end[1]), min(cols - max(start[1], end[1]), d_col))
+            item = self._measures[self._measure_drag['index']]
+            item['start'] = (start[0] + d_row, start[1] + d_col)
+            item['end'] = (end[0] + d_row, end[1] + d_col)
             self._redraw()
             return
         if self._drag_start is None:
@@ -681,7 +768,21 @@ class ImageView(QWidget):
             self._redraw()
             return
         if self._label_drag is not None:
+            index = self._label_drag['index']
             self._label_drag = None
+            self._redraw()
+            if 0 <= index < len(self._measures):
+                offset = self._measures[index].get('label_offset') or (2.0, -1.5)
+                self.measureLabelMoved.emit(index, float(offset[0]), float(offset[1]))
+            return
+        if self._measure_drag is not None and event.button() == Qt.MouseButton.LeftButton:
+            index = self._measure_drag['index']
+            self._measure_drag = None
+            if 0 <= index < len(self._measures):
+                item = self._measures[index]
+                self.measureMoved.emit(index, int(item['start'][0]), int(item['start'][1]),
+                                       int(item['end'][0]), int(item['end'][1]))
+            self._redraw()
             return
         if self._drag_start is None or event.button() != Qt.MouseButton.LeftButton:
             return
@@ -712,6 +813,14 @@ class ImageView(QWidget):
             if key == Qt.Key.Key_Escape:
                 self.clear_pending_roi()
                 self.roiCancelled.emit()
+                return
+        if self._selected_measure is not None:
+            if (event.modifiers() & Qt.KeyboardModifier.ControlModifier
+                    and event.key() == Qt.Key.Key_R):
+                self.measureRotated.emit(self._selected_measure, 90)
+                return
+            if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+                self.measureDeleted.emit(self._selected_measure)
                 return
         super().keyPressEvent(event)
 

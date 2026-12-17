@@ -4,6 +4,29 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.23.0] - 2026-12-17
+**中文** · **English**
+
+### Changed / 优化
+
+- **Rulers can be selected, moved, rotated and deleted**: in Measure mode click a ruler (line or
+  label) to select it - it gets a halo and its label a plate; drag the line to move the whole
+  ruler (integer-pixel translation, clamped inside the map), drag the label to move just the
+  text; **Ctrl+R** rotates the label by 90 degrees (0 -> 90 -> 180 -> 270); **Delete / Backspace**
+  removes the selected ruler. The exported map honours the rotation and offsets, and the ROI map
+  follows the same edits (local <-> full-image coordinates).
+  / **标尺可选中、移动、旋转、删除**：在 Measure 模式下点击标尺（线或数字）选中它（高亮描边 + 数字衬底）；
+  拖线整体平移标尺（整数像素、限制在图内），拖数字只移动文字；**Ctrl+R** 让数字旋转 90°（0→90→180→270）；
+  **Delete / Backspace** 删除选中的标尺。导出的地图会保留旋转与偏移，ROI 图同步（局部↔全图坐标换算）。
+- **Measurement group slimmed down**: the Measure / Clear all / Reset label positions buttons are
+  gone - the toolbar Measure button is the single entry, the group keeps just the ruler list
+  (per-row delete stays).
+  / **Measurement 分组精简**：去掉 Measure / Clear all / Reset label positions 三个按钮——快捷栏的
+  Measure 作为测量总入口，分组里只留已画标尺的汇总列表（每行的删除按钮保留）。
+- **MCP For AI mentions the Agent Skill**: the dialog lists the skill repository
+  (https://github.com/xmuiewst/cl-tiff-analyser-skill) and the menu has `Agent Skill on GitHub`.
+  / **MCP For AI 加上 Skill 仓库**：说明窗口写出 skill 仓库地址，菜单多一项 `Agent Skill on GitHub`。
+
 ## [5.22.0] - 2026-12-17
 **中文** · **English**
 
