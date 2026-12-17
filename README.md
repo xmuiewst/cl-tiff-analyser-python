@@ -171,7 +171,7 @@ python app.py --selftest     # 自检（依赖 + LZW 读写 + 示例文件）
 | Grid lines | 网格开关（画在图像之上） |
 | Legend frame and background | 线扫图例边框与底框开关（关 = 裸文字） |
 | Scale bar | 开关、长度 nm、位置、颜色、线宽、字号、标签衬底、微调 ±40% |
-| Measurement rulers | 是否画进导出图、颜色、字号、线宽、标签衬底 |
+| Measurement rulers | 是否画进导出图、颜色、字号、线宽、标签衬底（标尺位置、数字偏移与 Ctrl+R 旋转按界面为准） |
 | Spectrum 页签 | 光谱类图的字体、字号、加粗、背景、网格、min-max 带、标签衬底、图例框与位置、微调 |
 
 预设可 Export... / Import... 成 JSON 文件；Reset to defaults 还原。
